@@ -126,8 +126,15 @@ html[lang="ur"] .menu-toggle span { font-family: Arial, sans-serif; line-height:
   background: #102e43;
 }
 /* Property search: reuse the existing static page and local listing data. */
+.property-search-tools{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:22px}
+.property-search-toggle{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 18px;border:1px solid var(--gold);border-radius:12px;background:var(--navy);color:var(--gold-light);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.property-search-toggle:hover{filter:brightness(1.12)}.property-search-toggle svg{width:21px;height:21px;flex:none}.property-search-toggle .property-search-chevron{width:17px;height:17px;margin-inline-start:3px}.property-search-toggle[aria-expanded=true] .property-search-chevron{transform:rotate(180deg)}
+.property-filter-badge{display:grid;place-items:center;min-width:23px;height:23px;padding-inline:5px;border-radius:20px;background:var(--gold-light);color:var(--deep);font:700 12px/1 Arial,sans-serif}
+.property-search-summary{flex:1;min-width:180px;margin:0;font-size:13px;color:var(--muted)}.property-search-tools .search-reset{margin-inline-start:auto}
+.property-search-panel[hidden]{display:none!important}.property-search-panel{scroll-margin-block-start:150px}
 .property-search{padding:28px;margin-bottom:30px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
 .property-search-heading{margin-bottom:24px}.property-search-heading h2{font-size:clamp(24px,3vw,32px);margin-bottom:10px}.property-search-heading p{font-size:15px;max-width:760px}
+.property-category-group{min-width:0;border:0;border-bottom:1px solid var(--line);padding:0 0 22px;margin:0 0 24px}.property-category-group legend{font-size:14px;font-weight:700;color:var(--text);margin-bottom:12px}.property-category-group .gallery-filters{margin:0;gap:9px}.property-category-group .gallery-filters button{min-height:44px;font-size:14px}
 .property-search-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.25fr);gap:18px;margin-bottom:24px}
 .property-search label{display:grid;gap:7px;min-width:0;font-size:14px;font-weight:700;color:var(--text)}
 .property-search input,.property-search select{display:block;width:100%;min-width:0;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-weight:400;line-height:1.5}
@@ -138,13 +145,17 @@ html[lang="ur"] .menu-toggle span { font-family: Arial, sans-serif; line-height:
 .property-search .search-unit{grid-template-columns:minmax(0,1fr) minmax(120px,1fr);align-items:center;gap:12px}
 .property-search-actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:24px}.property-search-actions button,.search-no-results button{cursor:pointer;border:0;font:inherit;font-size:14px;font-weight:700}
 .search-reset{min-height:46px;padding:10px 19px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}.property-search-actions .search-reset{border:1px solid var(--line)}
+.property-search-actions .search-close{min-height:46px;padding:10px 12px;margin-inline-start:auto;background:transparent;color:var(--muted);text-decoration:underline;text-underline-offset:4px}
 .property-search-errors{margin-top:20px;padding:15px 18px;border:1px solid #b34b43;border-radius:10px;background:#fff1ef;color:#832b25;font-size:14px}.property-search-errors ul{margin:8px 0 0;padding-inline-start:22px}.property-search-errors li+li{margin-top:6px}
 [data-theme=dark] .property-search-errors{background:#40201e;color:#ffd8d1}
 .property-result-count{margin:0 0 18px;color:var(--text);font-size:14px;font-weight:700}.property-search-coverage{margin:-8px 0 20px}.search-no-results .button{margin-top:20px}.show-more-wrap{text-align:center;margin-top:25px}.show-more-wrap:has(button[hidden]){display:none}
+#filter-status{scroll-margin-block-start:150px}
 #lightbox{overflow-y:auto}#large-photo{height:56dvh;object-fit:contain}.photo-summary{padding:10px 4px 2px}#photo-caption{font-size:18px;font-weight:700;color:var(--text);padding-top:0}#photo-details{margin-top:8px;font-size:14px;text-align:center;overflow-wrap:anywhere}.photo-summary .property-enquiry{margin-top:16px;min-height:48px;font-size:15px}
 html[lang=ur] .property-search-heading h2{font-size:27px}html[lang=ur] .property-search label,html[lang=ur] .property-range-groups legend{line-height:2.2}html[lang=ur] .property-search input::placeholder{font-family:'Noto Nastaliq Urdu',serif;line-height:2}html[lang=ur] .property-search select{line-height:2.2}html[lang=ur] .search-hint{line-height:2.3}html[lang=ur] .property-search-actions button,html[lang=ur] .search-reset{line-height:2.2}
+html[lang=ur] .property-search-toggle,html[lang=ur] .property-category-group legend{line-height:2.2}html[lang=ur] .property-search-summary{line-height:2.4}
 @media(max-width:900px){.property-search-top{grid-template-columns:repeat(2,minmax(0,1fr))}.property-search-top .search-keyword{grid-column:1/-1}}
 @media(max-width:700px){.property-search{padding:20px 16px}.property-range-groups{grid-template-columns:1fr;gap:18px}.property-search-top{gap:14px}.property-search-heading p{font-size:14px}.property-range-groups fieldset{padding:16px 12px}.property-search-actions>.button{flex:1}#large-photo{height:48dvh}.photo-summary .property-enquiry{font-size:14px}.property-search input,.property-search select{font-size:16px}.property-search-heading h2,html[lang=ur] .property-search-heading h2{font-size:24px}}
 @media(max-width:380px){.property-search-top{grid-template-columns:1fr}.property-search-top .search-keyword{grid-column:auto}.property-search .search-unit{grid-template-columns:1fr}.property-range-inputs{gap:10px}}
+@media(max-width:600px){.property-search-tools{gap:10px}.property-search-summary{flex-basis:100%;order:3}.property-search-tools .search-reset{padding-inline:12px}.property-search-toggle{padding-inline:14px;font-size:14px}.property-search-actions .search-close{margin-inline-start:0}.property-category-group .gallery-filters{gap:8px}.property-category-group .gallery-filters button{padding-inline:12px}}
 
 .photo-summary .property-status{display:table;margin:10px auto}

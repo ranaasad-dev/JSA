@@ -1,5 +1,23 @@
 # Joyia Estate Advisor — GitHub editing guide
 
+## Current Supabase website — 5 December 2026
+
+Public content is managed through the existing admin panel and **Publish changes**.
+Public pages now load only the current published Supabase record. Editing
+`assets/js/site-content.js` alone does **not** update the public website; that
+file remains an optional admin setup copy. If current data cannot load, the
+public page shows a retry button instead of an older bundled copy.
+
+Use the existing `ranaasad-dev/JSA` repository and its connected hosting.
+See [Loading and search update](docs/LOADING-SEARCH-FIX.md) and
+[Property search guide](docs/PROPERTY-SEARCH.md) for the current behavior.
+The [online images and shared logo update](docs/ONLINE-MEDIA-BRANDING.md)
+adds one published business logo for admin/public pages and role-sized uploads.
+
+The sections below document the earlier static-file version. Their instructions
+to publish content by editing `site-content.js`, or to create a new repository,
+do not apply to the current Supabase setup.
+
 ## Pehli baar preview
 ZIP extract karein. `index.html` browser mein kholein. English/Urdu aur theme controls test karein. Urdu font pehli dafa internet se load hota hai; internet na ho to fallback font use hoga.
 

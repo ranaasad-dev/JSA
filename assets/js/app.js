@@ -1,17 +1,36 @@
 (async()=>{
 'use strict';
-await window.JSA_CONTENT_READY;
-const C=window.SITE_CONTENT,root=document.documentElement;
+const C=await window.JSA_CONTENT_READY;
+if(!C)return;
+const root=document.documentElement;
 let lang=root.lang;
 const tr=v=>typeof v==='object'&&v!==null?(v[lang]||v.en||''):String(v??'');
 const path=k=>k.split('.').reduce((o,x)=>o?.[x],C);
 const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=tr(value);if(cls)e.className=cls;return e};
+function setImageSource(image,url){
+ image.decoding='async';
+ if(!url){image.removeAttribute('src');return}
+ if(image.getAttribute('src')!==url)image.src=url;
+}
+function renderContentImages(scope=document){
+ scope.querySelectorAll('[data-image]:not([data-image="logo"])').forEach(image=>{
+  const dialog=image.closest('dialog');
+  if(dialog&&!dialog.open){image.removeAttribute('src');return}
+  setImageSource(image,C[image.dataset.image]);
+ });
+ document.querySelectorAll('.memorial-photo').forEach(image=>{
+  if(!image.closest('dialog')?.open){image.removeAttribute('src');return}
+  setImageSource(image,C.remembrance.image);
+ });
+}
 const ICON_PATHS={"plot": "M3 20h18M5 17V9l7-6 7 6v8M9 20v-7h6v7M3 9l9-7 9 7", "commercial": "M5 21V3h14v18M3 21h18M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1M10 21v-3h4v3", "shop": "M3 10l2-6h14l2 6M3 10c0 4 5 4 5 0 0 4 8 4 8 0 0 4 5 4 5 0M5 14v7h14v-7M9 21v-6h6v6", "house": "M2 11l10-8 10 8M5 10v11h14V10M9 21v-7h6v7", "field": "M12 21V6M12 13C5 13 4 8 4 8c6 0 8 5 8 5M12 10c7 0 8-5 8-5-6 0-8 5-8 5M3 21c5-5 13-5 18 0M12 6V2", "key": "M14 3a6 6 0 1 1-4 10l-7 7v-4l6-6a6 6 0 0 1 5-7M16 7h.01"};
 function makeIcon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.6');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',ICON_PATHS[name]||ICON_PATHS.house);svg.append(path);return svg}
 let category='all',activePhotos=[],activePhoto=0,activeProperty=null,photoOpener=null;
 let galleryCriteria=null,galleryErrors=[],visibleProperties=12;
 const SEARCH_LABELS={
  title:{en:'Find your property',ur:'اپنی پسند کی پراپرٹی تلاش کریں'},
+ openSearch:{en:'Search & filters',ur:'تلاش اور فلٹر'},closeSearch:{en:'Close search',ur:'تلاش بند کریں'},
+ searchHint:{en:'Filter by price, area or location',ur:'قیمت، رقبے یا علاقے کے مطابق تلاش کریں'},category:{en:'Property category',ur:'پراپرٹی کی قسم'},
  intro:{en:'Search by location, total price and land area. Open a poster to see the details.',ur:'علاقے، کل قیمت اور رقبے کے مطابق تلاش کریں۔ تفصیل کے لیے پوسٹر کھولیں۔'},
  query:{en:'Location, name or reference',ur:'علاقہ، نام یا حوالہ نمبر'},
  queryPlaceholder:{en:'e.g. Lahore or JEA-001',ur:'مثلاً لاہور یا JEA-001'},
@@ -31,6 +50,27 @@ const SEARCH_LABELS={
 };
 const searchText=key=>tr(SEARCH_LABELS[key]);
 const propertySearch=document.querySelector('#property-search');
+const searchPanel=document.querySelector('#property-search-panel'),searchToggle=document.querySelector('#toggle-property-search');
+function updateSearchDisclosure(){
+ if(!searchPanel||!searchToggle)return;
+ const open=!searchPanel.hidden,c=galleryCriteria;
+ searchToggle.setAttribute('aria-expanded',String(open));
+ document.querySelector('#property-search-toggle-label').textContent=searchText(open?'closeSearch':'openSearch');
+ const count=c?[Boolean(c.query),c.category!=='all',c.status!=='all',c.minPrice!==null||c.maxPrice!==null,Boolean(c.landUnit)||c.minArea!==null||c.maxArea!==null,c.sort!=='updated_desc'].filter(Boolean).length:0;
+ const badge=document.querySelector('#property-active-filters');badge.hidden=!count&&!galleryErrors.length;badge.textContent=galleryErrors.length?'!':String(count);
+ const summary=document.querySelector('#property-search-summary');
+ summary.textContent=galleryErrors.length?searchText('invalid'):count?(lang==='ur'?count+' فلٹر منتخب ہیں':count+' search settings applied'):searchText('searchHint');
+ document.querySelector('#clear-collapsed-search').hidden=!count&&!galleryErrors.length;
+}
+function setSearchOpen(open,moveFocus=false){
+ if(!searchPanel||!searchToggle)return;
+ searchPanel.hidden=!open;updateSearchDisclosure();
+ if(moveFocus){if(open)(propertySearch.querySelector('[aria-invalid="true"]')||propertySearch.elements.namedItem('query')).focus();else searchToggle.focus({preventScroll:true})}
+}
+function focusSearchResults(){
+ const status=document.querySelector('#filter-status');if(!status)return;
+ status.focus({preventScroll:true});status.scrollIntoView({block:'nearest',behavior:'auto'});
+}
 function propertyPhotos(s){return Array.isArray(s.photos)&&s.photos.length?s.photos.map(x=>typeof x==='string'?{src:x,alt:s.alt}:x):[{src:s.src,alt:s.alt}]}
 function positiveNumber(value){return typeof value==='number'&&Number.isFinite(value)&&value>0}
 function propertySize(s){return positiveNumber(s.landArea)&&['acre','kanal','marla','sqft','sqm'].includes(s.landUnit)?s.landArea.toLocaleString('en-PK',{maximumFractionDigits:6})+' '+searchText(s.landUnit):tr(s.size)}
@@ -91,7 +131,8 @@ function renderSearchErrors(){
 }
 function applyPropertySearch(focusError=false){
  const result=readPropertySearch();galleryCriteria=result.criteria;galleryErrors=result.errors;visibleProperties=12;renderGallery();
- if(focusError&&galleryErrors.length)propertySearch.querySelector('[aria-invalid="true"]')?.focus();
+ if(focusError&&galleryErrors.length){setSearchOpen(true);propertySearch.querySelector('[aria-invalid="true"]')?.focus()}
+ return !galleryErrors.length;
 }
 function resetPropertySearch(){
  const defaults={query:'',status:'all',sort:'updated_desc',minPrice:'',maxPrice:'',priceUnit:'100000',minArea:'',maxArea:'',landUnit:''};
@@ -105,6 +146,7 @@ function renderGallery(){
  renderSearchErrors();
  gallery.replaceChildren();
  const filters=document.querySelector('#gallery-filters');filters.replaceChildren();filters.hidden=!C.gallery.length;
+ const categoryGroup=document.querySelector('#property-category-group');if(categoryGroup)categoryGroup.hidden=!C.gallery.length;
  filters.setAttribute('aria-label',lang==='ur'?'پراپرٹی کی قسم':'Property category');
  [{id:'all',name:C.labels.all},...C.categories].forEach(({id:key,name})=>{
   const b=text('button',name);b.type='button';b.dataset.category=key;b.setAttribute('aria-pressed',String(category===key));
@@ -131,13 +173,21 @@ function renderGallery(){
   const a=text('a',C.labels.enquire,'property-enquiry');a.href=propertyWhatsApp(s);a.target='_blank';a.rel='noopener noreferrer';caption.append(a);f.append(caption);gallery.append(f);
  });
  const more=document.querySelector('#show-more-properties'),remaining=items.length-visibleProperties;more.hidden=remaining<=0;more.textContent=lang==='ur'?'مزید '+Math.min(12,Math.max(0,remaining))+' پراپرٹیز دکھائیں':'Show '+Math.min(12,Math.max(0,remaining))+' more properties';
+ updateSearchDisclosure();
  if(activeProperty&&document.querySelector('#lightbox').open)showPropertyPhoto();
 }
 if(propertySearch){
- propertySearch.addEventListener('submit',event=>{event.preventDefault();applyPropertySearch(true)});
+ if(searchToggle&&searchPanel){
+  setSearchOpen(false);
+  searchToggle.onclick=()=>setSearchOpen(searchPanel.hidden,true);
+  document.querySelector('#close-property-search').onclick=()=>setSearchOpen(false,true);
+  searchPanel.addEventListener('keydown',event=>{if(event.key==='Escape'&&!searchPanel.hidden){event.preventDefault();event.stopPropagation();setSearchOpen(false,true)}});
+  document.querySelector('#clear-collapsed-search').onclick=()=>{resetPropertySearch();searchToggle.focus({preventScroll:true})};
+ }
+ propertySearch.addEventListener('submit',event=>{event.preventDefault();if(applyPropertySearch(true)){setSearchOpen(false);focusSearchResults()}});
  propertySearch.addEventListener('reset',event=>{event.preventDefault();resetPropertySearch()});
  propertySearch.elements.namedItem('sort').addEventListener('change',()=>applyPropertySearch());
- document.querySelector('#clear-empty-search').onclick=()=>{resetPropertySearch();propertySearch.elements.namedItem('query').focus()};
+ document.querySelector('#clear-empty-search').onclick=()=>{resetPropertySearch();focusSearchResults()};
  document.querySelector('#show-more-properties').onclick=()=>{const firstNew=visibleProperties;visibleProperties+=12;renderGallery();document.querySelectorAll('#gallery .photo-open')[firstNew]?.focus({preventScroll:true})};
  const box=document.querySelector('#lightbox');box.addEventListener('close',()=>{photoOpener?.focus({preventScroll:true});activeProperty=null});
 }
@@ -162,7 +212,7 @@ function render(){
  const floatButton=document.querySelector('.floating-whatsapp');if(floatButton){const b=C.whatsappButton;floatButton.hidden=!b.visible;floatButton.dataset.shape=b.shape;floatButton.dataset.position=b.position;floatButton.style.backgroundColor=b.color;floatButton.replaceChildren();if(b.icon!=='text'){const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');const shape=document.createElementNS(icon.namespaceURI,'path');shape.setAttribute('d',b.icon==='phone'?'M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.56 3.58.56a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.19 2.46.56 3.58a1 1 0 01-.25 1.02z':'M20.52 3.48A11.85 11.85 0 0012.05 0C5.45 0 .08 5.37.08 11.97c0 2.11.55 4.17 1.6 5.99L0 24l6.2-1.63a11.96 11.96 0 005.85 1.49c6.6 0 11.97-5.37 11.97-11.97 0-3.2-1.25-6.21-3.5-8.41zM12.05 21.84c-1.77 0-3.51-.47-5.04-1.38l-.36-.21-3.74.98 1-3.64-.24-.38a9.85 9.85 0 01-1.52-5.24c0-5.46 4.44-9.9 9.91-9.9a9.84 9.84 0 017 2.9 9.83 9.83 0 012.9 7c0 5.46-4.44 9.87-9.91 9.87zm5.43-7.39c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.47-2.4-1.49-.89-.79-1.49-1.49-1.66-1.79-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5 0-.2-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.87 1.22 3.07c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.08-.15-.28-.22-.58-.37z');shape.setAttribute('fill','currentColor');icon.append(shape);floatButton.append(icon)}if(b.shape!=='round'||b.icon==='text'){const label=document.createElement('span');label.textContent='WhatsApp';floatButton.append(label)}floatButton.setAttribute('aria-label','WhatsApp');}
  const ticker=document.querySelector('#announcement');if(ticker){ticker.hidden=!C.announcement.enabled; ticker.querySelector('.ticker-heading').textContent=tr(C.announcement.headline);ticker.querySelector('.ticker-message').textContent=tr(C.announcement.text);ticker.style.setProperty('--ticker-duration',C.announcement.speed+'s');} document.querySelectorAll('.owner-nav').forEach(e=>e.setAttribute('aria-label',lang==='ur'?'رانا عرفان کا تعارف':'View Rana Irfan profile'));
  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=tr(path(e.dataset.t)));
- document.querySelectorAll('[data-image]').forEach(e=>e.src=C[e.dataset.image]);
+ renderContentImages();
  document.querySelectorAll('[data-alt]').forEach(e=>e.alt=tr(path(e.dataset.alt)));
  document.querySelectorAll('[data-link]').forEach(e=>e.href=e.dataset.link==='whatsapp'?C.whatsapp+'?text='+encodeURIComponent(lang==='ur'?'السلام علیکم، موجودہ دستیاب پراپرٹیز کے بارے میں معلومات چاہیے۔':'Assalam-o-Alaikum, please share your currently available properties.'):C[e.dataset.link]);
  document.querySelectorAll('[data-developer-email]').forEach(e=>{e.textContent=C.developer.email;e.href='mailto:'+C.developer.email});
@@ -175,10 +225,8 @@ function render(){
  document.querySelectorAll('meta[property="og:title"]').forEach(e=>e.content=tr(C.seo.title));
  document.querySelectorAll('meta[property="og:description"]').forEach(e=>e.content=tr(C.seo.description));
  document.querySelectorAll('meta[property="og:image"]').forEach(e=>e.content=new URL(C.seo.shareImage,document.baseURI).href);
- document.querySelectorAll('link[rel="icon"]').forEach(e=>e.href=C.logo);
  document.querySelectorAll('[data-business-email]').forEach(e=>{e.hidden=!C.email;e.textContent=C.email;e.href='mailto:'+C.email});
- document.querySelectorAll('.memorial-photo').forEach(e=>e.src=C.remembrance.image);
- document.querySelectorAll('.memorial-nav img').forEach(e=>e.src=C.remembrance.icon);
+ document.querySelectorAll('.memorial-nav img').forEach(e=>setImageSource(e,C.remembrance.icon));
  document.querySelectorAll('.quran-arabic-main').forEach(e=>e.textContent=C.remembrance.arabicVerse);
  document.querySelectorAll('.arabic-prayer').forEach(e=>e.textContent=C.remembrance.arabicPrayer);
  document.querySelectorAll('.memorial-hadith a').forEach(e=>e.href=C.remembrance.hadithUrl);
@@ -216,7 +264,7 @@ const close=document.querySelector('#close-photo');if(close)close.onclick=()=>do
 const copy=document.querySelector('.copy-number');if(copy)copy.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(C.phone);ok=true}catch(e){const t=document.createElement('textarea');t.value=C.phone;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch(e){}t.remove()}document.querySelector('#copy-status').textContent=tr(C.labels[ok?'copied':'copyFail']);copy.focus()};
 document.querySelectorAll('[data-owner-label]').forEach(e=>e.textContent=lang==='ur'?'تعارف دیکھیں':'View profile');
 const ownerDialog=document.querySelector('#owner-dialog'),ownerOpen=document.querySelector('#owner-open');
-if(ownerDialog&&ownerOpen){ownerOpen.onclick=()=>ownerDialog.showModal();document.querySelector('#owner-close').onclick=()=>ownerDialog.close();ownerDialog.addEventListener('click',e=>{if(e.target===ownerDialog)ownerDialog.close()});}
+if(ownerDialog&&ownerOpen){ownerOpen.onclick=()=>{ownerDialog.showModal();renderContentImages(ownerDialog)};document.querySelector('#owner-close').onclick=()=>ownerDialog.close();ownerDialog.addEventListener('click',e=>{if(e.target===ownerDialog)ownerDialog.close()});}
 const ajtechDialog=document.querySelector('#ajtech-dialog');
 const ajtechOpen=document.querySelector('#ajtech-open');
 if(ajtechDialog&&ajtechOpen){
@@ -231,9 +279,30 @@ let counts=[];try{counts=JSON.parse(localStorage.getItem('joyia-recitation')||'[
 function renderMemorial(){const select=document.querySelector('#recitation-select');if(!select)return;const selected=select.value||'0';select.replaceChildren();C.remembrance.tracks.forEach((track,i)=>{const option=text('option',track.name);option.value=String(i);select.append(option)});select.value=selected;
  const box=document.querySelector('#recitation-counters');box.replaceChildren();C.remembrance.counters.forEach((label,i)=>{const card=document.createElement('article');const n=Number.isSafeInteger(counts[i])&&counts[i]>=0?counts[i]:0;counts[i]=n;const value=text('output',String(n));value.setAttribute('aria-live','polite');const button=text('button',C.remembrance.add);button.type='button';button.onclick=()=>{counts[i]++;value.textContent=String(counts[i]);save('joyia-recitation',JSON.stringify(counts))};card.append(text('h4',label),value,button);box.append(card)})}
 const memorialDialog=document.querySelector('#memorial-dialog');
-if(memorialDialog){let opener;const audio=document.querySelector('#memorial-audio');document.querySelectorAll('[data-open-memorial]').forEach(b=>b.onclick=()=>{opener=b;memorialDialog.showModal()});document.querySelector('#memorial-close').onclick=()=>memorialDialog.close();memorialDialog.addEventListener('close',()=>{audio.pause();opener?.focus()});const select=document.querySelector('#recitation-select');audio.src=C.remembrance.tracks[0].src;select.onchange=()=>{audio.pause();audio.src=C.remembrance.tracks[Number(select.value)].src;document.querySelector('#audio-status').textContent=''};audio.onerror=()=>document.querySelector('#audio-status').textContent=tr(C.remembrance.audioError);document.querySelector('#reset-counters').onclick=()=>{counts=[];save('joyia-recitation','[]');renderMemorial()}}
+if(memorialDialog){let opener;const audio=document.querySelector('#memorial-audio');document.querySelectorAll('[data-open-memorial]').forEach(b=>b.onclick=()=>{opener=b;memorialDialog.showModal();renderContentImages(memorialDialog)});document.querySelector('#memorial-close').onclick=()=>memorialDialog.close();memorialDialog.addEventListener('close',()=>{audio.pause();opener?.focus()});const select=document.querySelector('#recitation-select');audio.src=C.remembrance.tracks[0].src;select.onchange=()=>{audio.pause();audio.src=C.remembrance.tracks[Number(select.value)].src;document.querySelector('#audio-status').textContent=''};audio.onerror=()=>document.querySelector('#audio-status').textContent=tr(C.remembrance.audioError);document.querySelector('#reset-counters').onclick=()=>{counts=[];save('joyia-recitation','[]');renderMemorial()}}
 const prevPhoto=document.querySelector('#photo-prev'),nextPhoto=document.querySelector('#photo-next');if(prevPhoto){prevPhoto.onclick=()=>{if(activePhoto>0){activePhoto--;showPropertyPhoto()}};nextPhoto.onclick=()=>{if(activePhoto<activePhotos.length-1){activePhoto++;showPropertyPhoto()}}}
 
-render();
-updateTopButton();
-})();
+function renderConfirmedContent(){
+ try{
+  lang=root.lang;
+  if(category!=='all'&&!C.categories.some(item=>item.id===category)){
+   category='all';if(galleryCriteria)galleryCriteria.category='all';
+  }
+  if(activeProperty){
+   const replacement=C.gallery.find(item=>item.id===activeProperty.id);
+   if(!replacement)document.querySelector('#lightbox')?.close();
+   else{activeProperty=replacement;activePhotos=propertyPhotos(replacement);activePhoto=Math.min(activePhoto,activePhotos.length-1)}
+  }
+  render();
+  const audio=document.querySelector('#memorial-audio'),select=document.querySelector('#recitation-select');
+  if(audio&&select){
+   const selected=C.remembrance.tracks[Number(select.value)||0]||C.remembrance.tracks[0];
+   if(audio.getAttribute('src')!==selected.src){audio.pause();audio.src=selected.src}
+  }
+  updateTopButton();
+  window.JSA_PUBLIC_CONTENT?.rendered();
+ }catch(e){window.JSA_PUBLIC_CONTENT?.fail()}
+}
+document.addEventListener('jsa:content-updated',renderConfirmedContent);
+renderConfirmedContent();
+})().catch(()=>window.JSA_PUBLIC_CONTENT?.fail());

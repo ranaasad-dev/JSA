@@ -1,0 +1,23 @@
+# Revalidate mutable pages and code after deploys. Images retain normal caching.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+/index
+  Cache-Control: public, max-age=0, must-revalidate
+/gallery
+  Cache-Control: public, max-age=0, must-revalidate
+/owner
+  Cache-Control: public, max-age=0, must-revalidate
+/office
+  Cache-Control: public, max-age=0, must-revalidate
+/contact
+  Cache-Control: public, max-age=0, must-revalidate
+/admin/admin.js
+  Cache-Control: public, max-age=0, must-revalidate
+/admin/*
+  Cache-Control: public, max-age=0, must-revalidate
+/assets/js/*
+  Cache-Control: public, max-age=0, must-revalidate
+/assets/css/*
+  Cache-Control: public, max-age=0, must-revalidate
