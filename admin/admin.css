@@ -21,3 +21,9 @@ body{font-size:var(--admin-font-size,15px)}html[data-admin-font=classic] body{fo
     top: 0;
   }
 }
+.property-search-fields{margin:20px 0;padding:18px 0;border-block:1px solid var(--line)}
+.property-search-fields .grid{align-items:start}.property-search-fields .note{line-height:1.8}
+.search-value-error{display:block;margin-top:7px;color:#a52b2b;font-weight:400;line-height:1.7}
+.property-search-fields [aria-invalid=true]{border-color:#a52b2b}
+html[data-admin-theme=dark] .search-value-error{color:#ffb6b1}
+html[data-admin-theme=dark] .property-search-fields [aria-invalid=true]{border-color:#ffb6b1}

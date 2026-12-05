@@ -8,25 +8,138 @@ const path=k=>k.split('.').reduce((o,x)=>o?.[x],C);
 const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=tr(value);if(cls)e.className=cls;return e};
 const ICON_PATHS={"plot": "M3 20h18M5 17V9l7-6 7 6v8M9 20v-7h6v7M3 9l9-7 9 7", "commercial": "M5 21V3h14v18M3 21h18M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1M10 21v-3h4v3", "shop": "M3 10l2-6h14l2 6M3 10c0 4 5 4 5 0 0 4 8 4 8 0 0 4 5 4 5 0M5 14v7h14v-7M9 21v-6h6v6", "house": "M2 11l10-8 10 8M5 10v11h14V10M9 21v-7h6v7", "field": "M12 21V6M12 13C5 13 4 8 4 8c6 0 8 5 8 5M12 10c7 0 8-5 8-5-6 0-8 5-8 5M3 21c5-5 13-5 18 0M12 6V2", "key": "M14 3a6 6 0 1 1-4 10l-7 7v-4l6-6a6 6 0 0 1 5-7M16 7h.01"};
 function makeIcon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.6');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',ICON_PATHS[name]||ICON_PATHS.house);svg.append(path);return svg}
-let category='all',activePhotos=[],activePhoto=0,activeProperty=null;
+let category='all',activePhotos=[],activePhoto=0,activeProperty=null,photoOpener=null;
+let galleryCriteria=null,galleryErrors=[],visibleProperties=12;
+const SEARCH_LABELS={
+ title:{en:'Find your property',ur:'اپنی پسند کی پراپرٹی تلاش کریں'},
+ intro:{en:'Search by location, total price and land area. Open a poster to see the details.',ur:'علاقے، کل قیمت اور رقبے کے مطابق تلاش کریں۔ تفصیل کے لیے پوسٹر کھولیں۔'},
+ query:{en:'Location, name or reference',ur:'علاقہ، نام یا حوالہ نمبر'},
+ queryPlaceholder:{en:'e.g. Lahore or JEA-001',ur:'مثلاً لاہور یا JEA-001'},
+ status:{en:'Availability',ur:'دستیابی'},allStatus:{en:'Any status',ur:'تمام پراپرٹیز'},available:{en:'Available',ur:'دستیاب'},sold:{en:'Sold',ur:'فروخت شدہ'},
+ sort:{en:'Sort results',ur:'ترتیب'},updated_desc:{en:'Recently updated',ur:'حال ہی میں اپ ڈیٹ شدہ'},price_asc:{en:'Price: low to high',ur:'قیمت: کم سے زیادہ'},price_desc:{en:'Price: high to low',ur:'قیمت: زیادہ سے کم'},area_asc:{en:'Area: small to large',ur:'رقبہ: کم سے زیادہ'},area_desc:{en:'Area: large to small',ur:'رقبہ: زیادہ سے کم'},default:{en:'Original order',ur:'اصل ترتیب'},
+ price:{en:'Total property price',ur:'پراپرٹی کی کل قیمت'},priceUnit:{en:'Enter prices in',ur:'قیمت کی اکائی'},rupees:{en:'Rupees (PKR)',ur:'روپے'},lakh:{en:'Lakh',ur:'لاکھ'},crore:{en:'Crore',ur:'کروڑ'},
+ min:{en:'Minimum',ur:'کم سے کم'},max:{en:'Maximum',ur:'زیادہ سے زیادہ'},minPlaceholder:{en:'No minimum',ur:'کوئی کم از کم حد نہیں'},maxPlaceholder:{en:'No maximum',ur:'کوئی زیادہ سے زیادہ حد نہیں'},
+ priceNote:{en:'Use the total asking price of the property.',ur:'تلاش پراپرٹی کی کل قیمت کے مطابق ہوتی ہے۔'},
+ land:{en:'Land area',ur:'رقبہ'},landUnit:{en:'Area unit',ur:'رقبے کی اکائی'},anyUnit:{en:'Any unit',ur:'کوئی بھی اکائی'},acre:{en:'Acres',ur:'ایکڑ'},kanal:{en:'Kanal',ur:'کنال'},marla:{en:'Marla',ur:'مرلہ'},sqft:{en:'Square feet',ur:'مربع فٹ'},sqm:{en:'Square metres',ur:'مربع میٹر'},
+ areaNote:{en:'Area searches and sorting compare listings recorded in the selected unit.',ur:'رقبے کی تلاش اور ترتیب منتخب اکائی میں درج پراپرٹیز کے مطابق ہوگی۔'},
+ search:{en:'Search properties',ur:'پراپرٹیز تلاش کریں'},reset:{en:'Clear filters',ur:'فلٹر ہٹائیں'},
+ noMatch:{en:'No matching properties',ur:'اس تلاش کے مطابق کوئی پراپرٹی نہیں ملی'},noMatchHelp:{en:'Try a wider price or area range, a different location, or clear the filters.',ur:'قیمت یا رقبے کی حد بڑھائیں، علاقہ بدلیں یا فلٹر ہٹا کر دوبارہ دیکھیں۔'},
+ coverage:{en:'Listings without a recorded price or land area cannot appear in those range results.',ur:'جن پراپرٹیز کی قیمت یا رقبہ درج نہیں، وہ متعلقہ حد کی تلاش میں شامل نہیں ہوں گی۔'},
+ openPoster:{en:'Open poster and details',ur:'پوسٹر اور تفصیل کھولیں'},whatsapp:{en:'Ask about this property on WhatsApp',ur:'اس پراپرٹی کی معلومات واٹس ایپ پر لیں'},
+ invalid:{en:'Please correct the search fields below.',ur:'براہِ کرم تلاش کے درج ذیل خانے درست کریں۔'},
+ numberError:{en:'Enter a valid non-negative number.',ur:'صفر یا اس سے بڑا درست عدد لکھیں۔'},priceRangeError:{en:'The minimum price cannot exceed the maximum price.',ur:'کم از کم قیمت زیادہ سے زیادہ قیمت سے بڑی نہیں ہو سکتی۔'},areaRangeError:{en:'The minimum area cannot exceed the maximum area.',ur:'کم از کم رقبہ زیادہ سے زیادہ رقبے سے بڑا نہیں ہو سکتا۔'},unitError:{en:'Choose an area unit for this range.',ur:'رقبے کی اس حد کے لیے اکائی منتخب کریں۔'},areaSortError:{en:'Choose an area unit before sorting by area.',ur:'رقبے کے مطابق ترتیب دینے کے لیے اکائی منتخب کریں۔'},choiceError:{en:'Choose a valid option.',ur:'درست آپشن منتخب کریں۔'}
+};
+const searchText=key=>tr(SEARCH_LABELS[key]);
+const propertySearch=document.querySelector('#property-search');
 function propertyPhotos(s){return Array.isArray(s.photos)&&s.photos.length?s.photos.map(x=>typeof x==='string'?{src:x,alt:s.alt}:x):[{src:s.src,alt:s.alt}]}
-function showPropertyPhoto(){const item=activePhotos[activePhoto];document.querySelector('#large-photo').src=item.src;document.querySelector('#large-photo').alt=tr(item.alt||activeProperty.alt);document.querySelector('#photo-caption').textContent=tr(activeProperty.caption||activeProperty.alt);document.querySelector('#photo-count').textContent=(activePhoto+1)+' / '+activePhotos.length;document.querySelector('#photo-prev').disabled=activePhoto===0;document.querySelector('#photo-next').disabled=activePhoto===activePhotos.length-1}
-
+function positiveNumber(value){return typeof value==='number'&&Number.isFinite(value)&&value>0}
+function propertySize(s){return positiveNumber(s.landArea)&&['acre','kanal','marla','sqft','sqm'].includes(s.landUnit)?s.landArea.toLocaleString('en-PK',{maximumFractionDigits:6})+' '+searchText(s.landUnit):tr(s.size)}
+function propertyPrice(s){return positiveNumber(s.pricePkr)?s.pricePkr.toLocaleString('en-PK',{maximumFractionDigits:2})+' PKR':tr(s.demand)}
+function propertyDetails(s){return [tr(s.type),propertySize(s),tr(s.area)].filter(Boolean).join(' · ')}
+function propertyWhatsApp(s){
+ const name=tr(s.caption||s.alt),details=propertyDetails(s),price=propertyPrice(s);
+ const message=(lang==='ur'?'السلام علیکم، اس پراپرٹی کے بارے میں معلومات چاہیے: ':'Assalam-o-Alaikum, please share details about this property: ')+name+(details?' ('+details+')':'')+(s.id?' [ID: '+s.id+']':'')+(price?'\n'+(positiveNumber(s.pricePkr)?searchText('price'):tr(C.labels.demand))+': '+price:'');
+ try{const url=new URL(C.whatsapp);url.searchParams.set('text',message);return url.href}catch(e){return C.whatsapp}
+}
+function showPropertyPhoto(){
+ const item=activePhotos[activePhoto];if(!item||!activeProperty)return;
+ document.querySelector('#large-photo').src=item.src;
+ document.querySelector('#large-photo').alt=tr(item.alt||activeProperty.alt||activeProperty.caption);
+ document.querySelector('#photo-caption').textContent=tr(activeProperty.caption||activeProperty.alt);
+ document.querySelector('#photo-count').textContent=(activePhoto+1)+' / '+activePhotos.length;
+ document.querySelector('#photo-prev').disabled=activePhoto===0;
+ document.querySelector('#photo-next').disabled=activePhoto===activePhotos.length-1;
+ const status=document.querySelector('#photo-status');if(status){status.hidden=!['available','sold'].includes(activeProperty.status);status.textContent=tr(C.labels[activeProperty.status]);status.className='property-status '+activeProperty.status}
+ const details=document.querySelector('#photo-details');
+ if(details)details.textContent=[propertyDetails(activeProperty),activeProperty.id?tr(C.labels.reference)+': '+activeProperty.id:'',propertyPrice(activeProperty)?(positiveNumber(activeProperty.pricePkr)?searchText('price'):tr(C.labels.demand))+': '+propertyPrice(activeProperty):''].filter(Boolean).join(' · ');
+ const link=document.querySelector('#photo-whatsapp');if(link){link.href=propertyWhatsApp(activeProperty);link.textContent=searchText('whatsapp')}
+}
+function localizePropertySearch(){
+ if(!propertySearch)return;
+ document.querySelectorAll('[data-search-label]').forEach(el=>el.textContent=searchText(el.dataset.searchLabel));
+ document.querySelectorAll('[data-search-placeholder]').forEach(el=>el.placeholder=searchText(el.dataset.searchPlaceholder));
+ propertySearch.setAttribute('aria-label',searchText('title'));
+}
+function readPropertySearch(){
+ const engine=window.JSA_PROPERTY_SEARCH;
+ const get=name=>propertySearch.elements.namedItem(name).value;
+ let result=engine.normalizeCriteria({query:get('query'),category,status:get('status'),sort:get('sort'),minPrice:get('minPrice'),maxPrice:get('maxPrice'),minArea:get('minArea'),maxArea:get('maxArea'),landUnit:get('landUnit')});
+ const multiplier=Number(get('priceUnit'));
+ if(![1,100000,10000000].includes(multiplier))result.errors.push('priceUnit');
+ if(!result.errors.length){
+  const raw={...result.criteria};
+  for(const key of ['minPrice','maxPrice'])if(raw[key]!==null){raw[key]*=multiplier;if(!Number.isFinite(raw[key])||raw[key]>Number.MAX_SAFE_INTEGER)result.errors.push(key)}
+  if(!result.errors.length)result=engine.normalizeCriteria(raw);
+ }
+ return result;
+}
+function renderSearchErrors(){
+ const box=document.querySelector('#search-errors');if(!box)return;
+ box.replaceChildren();box.hidden=!galleryErrors.length;
+ propertySearch.querySelectorAll('[aria-invalid]').forEach(el=>el.removeAttribute('aria-invalid'));
+ if(!galleryErrors.length)return;
+ box.append(text('strong',searchText('invalid')));
+ const list=document.createElement('ul');
+ const fields={priceRange:['minPrice','maxPrice'],areaRange:['minArea','maxArea'],areaSortUnit:['landUnit','sort']};
+ const messages={priceRange:'priceRangeError',areaRange:'areaRangeError',landUnit:'unitError',areaSortUnit:'areaSortError',status:'choiceError',sort:'choiceError',priceUnit:'choiceError'};
+ galleryErrors.forEach(key=>{
+  const fieldNames=fields[key]||[key];
+  fieldNames.forEach(name=>propertySearch.elements.namedItem(name)?.setAttribute('aria-invalid','true'));
+  const name={minPrice:searchText('price')+' — '+searchText('min'),maxPrice:searchText('price')+' — '+searchText('max'),minArea:searchText('land')+' — '+searchText('min'),maxArea:searchText('land')+' — '+searchText('max')}[key];
+  list.append(text('li',(name?name+': ':'')+searchText(messages[key]||'numberError')));
+ });box.append(list);
+}
+function applyPropertySearch(focusError=false){
+ const result=readPropertySearch();galleryCriteria=result.criteria;galleryErrors=result.errors;visibleProperties=12;renderGallery();
+ if(focusError&&galleryErrors.length)propertySearch.querySelector('[aria-invalid="true"]')?.focus();
+}
+function resetPropertySearch(){
+ const defaults={query:'',status:'all',sort:'updated_desc',minPrice:'',maxPrice:'',priceUnit:'100000',minArea:'',maxArea:'',landUnit:''};
+ for(const [name,value] of Object.entries(defaults))propertySearch.elements.namedItem(name).value=value;
+ category='all';applyPropertySearch();
+}
 function renderGallery(){
  const gallery=document.querySelector('#gallery');if(!gallery)return;
- gallery.replaceChildren();const filters=document.querySelector('#gallery-filters');filters.replaceChildren();filters.hidden=!C.gallery.length;
- [{id:'all',name:C.labels.all},...C.categories].forEach(({id:key,name})=>{const b=text('button',name);b.type='button';b.setAttribute('aria-pressed',String(category===key));b.onclick=()=>{category=key;renderGallery()};filters.append(b)});
+ localizePropertySearch();
+ if(!galleryCriteria){const initial=readPropertySearch();galleryCriteria=initial.criteria;galleryErrors=initial.errors}
+ renderSearchErrors();
+ gallery.replaceChildren();
+ const filters=document.querySelector('#gallery-filters');filters.replaceChildren();filters.hidden=!C.gallery.length;
+ filters.setAttribute('aria-label',lang==='ur'?'پراپرٹی کی قسم':'Property category');
+ [{id:'all',name:C.labels.all},...C.categories].forEach(({id:key,name})=>{
+  const b=text('button',name);b.type='button';b.dataset.category=key;b.setAttribute('aria-pressed',String(category===key));
+  b.onclick=()=>{category=key;applyPropertySearch();[...filters.children].find(el=>el.dataset.category===key)?.focus({preventScroll:true})};filters.append(b);
+ });
+ const items=galleryErrors.length?[]:window.JSA_PROPERTY_SEARCH.filter(C.gallery,galleryCriteria);
  document.querySelector('#empty').hidden=C.gallery.length>0;
- const items=C.gallery.filter(s=>category==='all'||s.category===category);
- document.querySelector('#filter-status').textContent=C.gallery.length&&!items.length?tr(C.labels.noMatch):'';
- items.forEach(s=>{const f=document.createElement('figure');const open=text('button','','photo-open');open.type='button';open.setAttribute('aria-label',tr(C.labels.openPhoto)+': '+tr(s.caption||s.alt));const im=document.createElement('img');im.src=propertyPhotos(s)[0].src;im.alt=tr(s.alt);im.loading='lazy';im.width=900;im.height=675;open.append(im);open.onclick=()=>{activeProperty=s;activePhotos=propertyPhotos(s);activePhoto=0;showPropertyPhoto();document.querySelector('#lightbox').showModal()};f.append(open);
- const caption=document.createElement('figcaption');if(s.caption)caption.append(text('strong',s.caption));const details=[s.type,s.size,s.area].filter(Boolean).map(tr).filter(Boolean).join(' · ');if(details)caption.append(text('p',details,'gallery-details'));
- if(s.id)caption.append(text('p',tr(C.labels.reference)+': '+s.id,'property-reference'));
- if(tr(s.demand))caption.append(text('p',tr(C.labels.demand)+': '+tr(s.demand),'property-demand'));
- if(s.updated)caption.append(text('p',tr(C.labels.updated)+': '+s.updated,'property-updated'));
- if(propertyPhotos(s).length>1)caption.append(text('p',tr(C.labels.photos)+': '+propertyPhotos(s).length,'gallery-details'));
- if(['available','sold'].includes(s.status))caption.append(text('span',C.labels[s.status],'property-status '+s.status));
- const a=text('a',C.labels.enquire,'property-enquiry');const name=tr(s.caption||s.alt);const message=lang==='ur'?'السلام علیکم، اس پراپرٹی کے بارے میں معلومات چاہیے: '+name:'Assalam-o-Alaikum, please share details about this property: '+name;a.href=C.whatsapp+'?text='+encodeURIComponent(message+(details?' ('+details+')':'')+(s.id?' [ID: '+s.id+']':''));a.target='_blank';a.rel='noopener noreferrer';caption.append(a);f.append(caption);gallery.append(f)})
+ document.querySelector('#search-empty').hidden=!C.gallery.length||!!items.length||!!galleryErrors.length;
+ const status=document.querySelector('#filter-status');
+ status.textContent=galleryErrors.length?searchText('invalid'):lang==='ur'?items.length+' میں سے '+Math.min(visibleProperties,items.length)+' پراپرٹیز دکھائی جا رہی ہیں':Math.min(visibleProperties,items.length)+' of '+items.length+' matching properties';
+ const numericSearch=galleryCriteria.minPrice!==null||galleryCriteria.maxPrice!==null||galleryCriteria.minArea!==null||galleryCriteria.maxArea!==null;
+ document.querySelector('#search-coverage').hidden=!numericSearch||!C.gallery.some(s=>((galleryCriteria.minPrice!==null||galleryCriteria.maxPrice!==null)&&!positiveNumber(s.pricePkr))||((galleryCriteria.minArea!==null||galleryCriteria.maxArea!==null)&&!positiveNumber(s.landArea)));
+ items.slice(0,visibleProperties).forEach(s=>{
+  const f=document.createElement('figure'),open=text('button','','photo-open');open.type='button';open.dataset.propertyId=s.id;open.setAttribute('aria-label',searchText('openPoster')+': '+tr(s.caption||s.alt));
+  const im=document.createElement('img');im.src=propertyPhotos(s)[0].src;im.alt=tr(s.alt||s.caption);im.loading='lazy';im.decoding='async';im.width=900;im.height=675;open.append(im);
+  open.onclick=()=>{photoOpener=open;activeProperty=s;activePhotos=propertyPhotos(s);activePhoto=0;showPropertyPhoto();document.querySelector('#lightbox').showModal()};f.append(open);
+  const caption=document.createElement('figcaption');if(s.caption)caption.append(text('strong',s.caption));
+  const details=propertyDetails(s);if(details)caption.append(text('p',details,'gallery-details'));
+  if(s.id)caption.append(text('p',tr(C.labels.reference)+': '+s.id,'property-reference'));
+  const price=propertyPrice(s);if(price)caption.append(text('p',(positiveNumber(s.pricePkr)?searchText('price'):tr(C.labels.demand))+': '+price,'property-demand'));
+  if(s.updated)caption.append(text('p',tr(C.labels.updated)+': '+s.updated,'property-updated'));
+  if(propertyPhotos(s).length>1)caption.append(text('p',tr(C.labels.photos)+': '+propertyPhotos(s).length,'gallery-details'));
+  if(['available','sold'].includes(s.status))caption.append(text('span',C.labels[s.status],'property-status '+s.status));
+  const a=text('a',C.labels.enquire,'property-enquiry');a.href=propertyWhatsApp(s);a.target='_blank';a.rel='noopener noreferrer';caption.append(a);f.append(caption);gallery.append(f);
+ });
+ const more=document.querySelector('#show-more-properties'),remaining=items.length-visibleProperties;more.hidden=remaining<=0;more.textContent=lang==='ur'?'مزید '+Math.min(12,Math.max(0,remaining))+' پراپرٹیز دکھائیں':'Show '+Math.min(12,Math.max(0,remaining))+' more properties';
+ if(activeProperty&&document.querySelector('#lightbox').open)showPropertyPhoto();
+}
+if(propertySearch){
+ propertySearch.addEventListener('submit',event=>{event.preventDefault();applyPropertySearch(true)});
+ propertySearch.addEventListener('reset',event=>{event.preventDefault();resetPropertySearch()});
+ propertySearch.elements.namedItem('sort').addEventListener('change',()=>applyPropertySearch());
+ document.querySelector('#clear-empty-search').onclick=()=>{resetPropertySearch();propertySearch.elements.namedItem('query').focus()};
+ document.querySelector('#show-more-properties').onclick=()=>{const firstNew=visibleProperties;visibleProperties+=12;renderGallery();document.querySelectorAll('#gallery .photo-open')[firstNew]?.focus({preventScroll:true})};
+ const box=document.querySelector('#lightbox');box.addEventListener('close',()=>{photoOpener?.focus({preventScroll:true});activeProperty=null});
 }
 function renderOffice(){
  const gallery=document.querySelector('#office-gallery');if(!gallery)return;gallery.replaceChildren();

@@ -3,8 +3,22 @@
 'use strict';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const bi=(en='',ur='')=>({en,ur});
+const landUnits=['acre','kanal','marla','sqft','sqm'];
+function validatePropertySearch(p){
+ const ref=p.id||'property';
+ for(const [key,label] of [['pricePkr','Total price in PKR'],['landArea','Land area']]){
+  const value=p[key];
+  if(value!==undefined&&value!==null&&(typeof value!=='number'||!Number.isFinite(value)||value<=0))throw Error(label+' must be a positive number for '+ref+'. / قیمت اور رقبہ درست مثبت عدد میں لکھیں۔');
+ }
+ const unit=p.landUnit===undefined?'':p.landUnit;
+ if(typeof unit!=='string'||(unit&&!landUnits.includes(unit)))throw Error('Choose a valid area unit for '+ref+'. / رقبے کی درست اکائی منتخب کریں۔');
+ if((p.landArea!==undefined&&p.landArea!==null)!==Boolean(unit))throw Error('Enter both land area and its unit, or leave both blank, for '+ref+'. / رقبہ اور اکائی دونوں درج کریں یا دونوں خالی چھوڑیں۔');
+}
 function normalize(input){
+ // Check before JSON cloning, which would otherwise turn NaN/Infinity into null.
+ if(Array.isArray(input.gallery))for(const p of input.gallery)if(p&&typeof p==='object')validatePropertySearch(p);
  const c=clone(input);
+ if(Array.isArray(c.gallery))for(const p of c.gallery)if(p&&typeof p==='object'){p.pricePkr??=null;p.landArea??=null;if(p.landUnit===undefined)p.landUnit='';}
  c.categories??=['plots','houses','shops','agricultural'].map(id=>({id,name:clone(c.labels[id])}));
  c.navigation??=[{id:'home',label:clone(c.labels.home),url:'index.html',visible:true},{id:'gallery',label:clone(c.labels.gallery),url:'gallery.html',visible:true},{id:'contact',label:clone(c.labels.contact),url:'contact.html',visible:true}];
  c.labels.office??=bi('Our office','ہمارا دفتر');
@@ -48,7 +62,7 @@ function validate(c){
  for(const k of ['brand','owner','headline','intro','labels','developer','remembrance'])if(!c[k]||typeof c[k]!=='object')fail('Missing content section: '+k);
  for(const k of ['services','sizes','steps','faq','gallery','categories','navigation'])if(!Array.isArray(c[k]))fail('Invalid list: '+k);
  if(c.remembrance.counters.length!==4||!c.remembrance.tracks.length)fail('Keep four memorial counters and at least one audio track.');
- const ids=new Set();for(const p of c.gallery){if(!p.id||ids.has(p.id))fail('Each property needs a unique reference.');ids.add(p.id);if(!['available','sold'].includes(p.status))fail('Choose Available or Sold for '+p.id);if(!c.categories.some(x=>x.id===p.category))fail('Choose a valid category for '+p.id);const photos=p.photos?.length?p.photos:[p.src];if(!photos.length||photos.some(x=>!x||!safeUrl(typeof x==='string'?x:x.src,'image')))fail('Add a valid photo for '+p.id)}
+ const ids=new Set();for(const p of c.gallery){if(!p.id||ids.has(p.id))fail('Each property needs a unique reference.');ids.add(p.id);if(!['available','sold'].includes(p.status))fail('Choose Available or Sold for '+p.id);if(!c.categories.some(x=>x.id===p.category))fail('Choose a valid category for '+p.id);const photos=p.photos?.length?p.photos:[p.src];if(!photos.length||photos.some(x=>!x||!safeUrl(typeof x==='string'?x:x.src,'image')))fail('Add a valid photo for '+p.id);validatePropertySearch(p)}
  const cats=new Set();for(const cat of c.categories){if(!/^[a-z0-9-]+$/.test(cat.id)||cat.id==='all'||cats.has(cat.id))fail('Category IDs must be unique lowercase words without spaces.');cats.add(cat.id)}
  if(!c.office.schedule || typeof c.office.schedule.enabled!=='boolean' || typeof c.office.schedule.showClock!=='boolean' || !c.office.schedule.days || typeof c.office.schedule.days.en!=='string' || typeof c.office.schedule.days.ur!=='string' || ![c.office.schedule.opening,c.office.schedule.closing].every(t=>typeof t==='string' && (!t || /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) || (c.office.schedule.enabled && (!c.office.schedule.opening || !c.office.schedule.closing)))fail('Please enter valid office opening and closing times.');
  if(!c.office.weekly || typeof c.office.weekly.enabled!=='boolean' || !Array.isArray(c.office.weekly.days) || c.office.weekly.days.length!==7 || c.office.weekly.days.some((d,i)=>!d || d.id!==['mon','tue','wed','thu','fri','sat','sun'][i] || !['unset','open','closed'].includes(d.status) || ![d.opening,d.closing].every(t=>typeof t==='string' && (!t || /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) || (c.office.weekly.enabled && d.status==='open' && (!d.opening||!d.closing))))fail('Check the weekly office hours.');
