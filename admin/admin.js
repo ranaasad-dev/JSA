@@ -29,13 +29,13 @@ function field(parent,obj,key,path=[],options={}){
  if(Array.isArray(value)){renderArray(parent,obj,key,path);return;}
  if(value&&typeof value==='object'){const box=node('details');box.append(node('summary',label));for(const k of Object.keys(value))field(box,value,k,full);parent.append(box);return;}
  const wrap=node('label',key==='enabled'&&path.includes('schedule')?'Show office hours / دفتر کے اوقات دکھائیں':label);let input;
- const choices=options.choices||(key==='palette'?['custom','navy-gold','emerald-gold','forest-cream','burgundy-gold','charcoal-copper','royal-blue','teal-sand','plum-silver']:null)||(key==='shape'&&path[0]==='whatsappButton'?['pill','round','square']:key==='position'&&path[0]==='whatsappButton'?['left','right']:key==='icon'&&path[0]==='whatsappButton'?['whatsapp','phone','text']:key==='menuLayout'?['horizontal','vertical','menu']:key==='platform'&&path.includes('socialLinks')?['tiktok','facebook','instagram','youtube','linkedin','x']:key==='headingStyle'?['bold','elegant']:key==='font'?['classic','modern']:key==='defaultTheme'?['light','dark']:key==='defaultLanguage'?['en','ur']:key==='icon'&&path[0]==='services'?['plot','commercial','shop','house','field','key']:null);
+ const choices=options.choices||(key==='palette'?['custom',...(window.JSA_THEME?.presets||[]).map(preset=>preset.id)]:null)||(key==='shape'&&path[0]==='whatsappButton'?['pill','round','square']:key==='position'&&path[0]==='whatsappButton'?['left','right']:key==='icon'&&path[0]==='whatsappButton'?['whatsapp','phone','text']:key==='menuLayout'?['horizontal','vertical','menu']:key==='platform'&&path.includes('socialLinks')?['tiktok','facebook','instagram','youtube','linkedin','x']:key==='headingStyle'?['bold','elegant']:key==='font'?['classic','modern']:key==='defaultTheme'?['light','dark']:key==='defaultLanguage'?['en','ur']:key==='icon'&&path[0]==='services'?['plot','commercial','shop','house','field','key']:null);
  if(choices){input=node('select');for(const v of choices){const o=node('option',typeof v==='string'?v:v.label);o.value=typeof v==='string'?v:v.value;input.append(o)}input.value=value||'';}
  else{input=node('input');input.type=typeof value==='boolean'?'checkbox':(key==='speed'||key==='fontSize')?'number':(key==='opening'||key==='closing')&&path.includes('schedule')?'time':key==='updated'?'date':(key==='accent'||key==='brandColor'||key==='color')?'color':'text';input.value=value??'';input.checked=!!value;}
  if(key==='speed'){input.min=5;input.max=120;}if(key==='fontSize'){input.min=14;input.max=22;}
  input.oninput=()=>{obj[key]=typeof value==='boolean'?input.checked:(key==='speed'||key==='fontSize')?Number(input.value):input.value;
- if(key==='palette' && obj[key]!=='custom'){const palettes={'navy-gold':['#072b49','#dbb765'],'emerald-gold':['#064e3b','#d7b56d'],'forest-cream':['#294c36','#d7cba8'],'burgundy-gold':['#641e36','#dab871'],'charcoal-copper':['#292d32','#c9956b'],'royal-blue':['#203c70','#c6d4ee'],'teal-sand':['#14575b','#dec499'],'plum-silver':['#503752','#c6bccb']};[content.appearance.brandColor,content.appearance.accent]=palettes[obj[key]];changed();render();return;}
- if((key==='brandColor'||key==='accent')&&path[0]==='appearance')content.appearance.palette='custom';if(path[0]==='gallery'&&key!=='updated')obj.updated=new Date().toISOString().slice(0,10);changed()};wrap.append(input);parent.append(wrap);
+ if(key==='palette'){window.JSA_THEME?.setPreset(content.appearance,obj[key]);changed();render();return;}
+ if((key==='brandColor'||key==='accent')&&path[0]==='appearance')content.appearance.palette='custom';if(path[0]==='gallery'&&key!=='updated')obj.updated=new Date().toISOString().slice(0,10);changed();options.onChange?.()};if(path[0]==='appearance')input.dataset.appearanceSetting=key;wrap.append(input);parent.append(wrap);
  const image=['logo','portrait','poster','heroImage','shareImage','image'].includes(key)||(key==='icon'&&path[0]==='remembrance');
  if(image){const im=node('img','','image-preview');im.loading='lazy';im.decoding='async';im.src=previewUrl(value);im.alt=label;im.hidden=!value;parent.append(im);const upload=node('input');upload.type='file';upload.accept='image/jpeg,image/png,image/webp';upload.setAttribute('aria-label','Upload '+label);upload.onchange=()=>task(async()=>{const f=upload.files[0];if(!f)return;upload.disabled=true;try{const previous=obj[key];const url=await uploadImage(f,window.JSA_MEDIA.presetForPath(full));obj[key]=url;if(previous&&previous!==url)replacedImages.add(previous);input.value=url;im.src=url;im.hidden=false;changed();message('Image uploaded. Publish changes to show it on the website.')}finally{upload.disabled=false;upload.value=''}});parent.append(upload);}
 }
@@ -70,7 +70,7 @@ function render(){renderNav();$('#section-title').textContent=sections.find(s=>s
   fieldsCard('Memorial & prayer',['memorial']);fieldsCard('Memorial content',Object.keys(content.remembrance),content.remembrance,['remembrance']);
  }else if(active==='categories')fieldsCard('Gallery categories',['categories']);
  else if(active==='navigation'){ed.append(node('div','Reorder, rename or hide menu links here. Website controls also hides links to disabled pages and controls the memorial button. / بند صفحات اور یادِ رفتگاں کے بٹن کے لیے Website controls استعمال کریں۔','help'));fieldsCard('Navigation links',['navigation']);}
- else if(active==='appearance'){ed.append(node('div','Default theme/language applies to new visitors. Visitors who already chose a theme/language keep their preference.','help'));fieldsCard('Appearance',Object.keys(content.appearance),content.appearance,['appearance']);}
+ else if(active==='appearance')renderAppearance();
  else if(active==='announcement'){ed.append(node('div','Set English and Urdu headline and message. The Show switch is shared with Website controls. Duration is in seconds: a smaller number moves faster.','help'));fieldsCard('Moving announcements',Object.keys(content.announcement),content.announcement,['announcement']);}
  else if(active==='seo'){ed.append(node('div','These settings update browser metadata. WhatsApp previews and search crawlers need static HTML metadata too. Use Backup → Export static SEO file and the included apply-seo.py script before GitHub deployment.','help'));fieldsCard('Basic SEO',Object.keys(content.seo),content.seo,['seo']);}
  else if(active==='labels'){
@@ -78,6 +78,71 @@ function render(){renderNav();$('#section-title').textContent=sections.find(s=>s
  }else if(active==='inquiries')renderInquiries();else if(active==='backup')renderBackup();
  window.JSA_ADMIN_UI?.afterRender();
 }
+function renderAppearance(){
+ const T=window.JSA_THEME,ed=$('#editor'),appearance=content.appearance;
+ if(!T){ed.append(node('div','Colour themes did not load. Refresh this page and try again. / رنگ لوڈ نہیں ہوئے، صفحہ دوبارہ کھولیں۔','help'));return;}
+ const tr=value=>value?.[uiLang]||value?.en||'';
+ const words=uiLang==='ur'?{
+  title:'پبلک ویب سائٹ کے رنگ',intro:'ویب سائٹ کے رنگ منتخب کریں، پھر Publish changes دبائیں۔ رنگوں کا یہ انتخاب صرف ایڈمن کنٹرول کرتا ہے۔',
+  custom:'اپنے رنگ',customHelp:'اپنی پسند کے مرکزی اور نمایاں رنگ منتخب کریں۔',brand:'مرکزی رنگ',accent:'نمایاں رنگ',selected:'منتخب تھیم: ',
+  preview:'لائٹ اور ڈارک پیش منظر',light:'لائٹ',dark:'ڈارک',default:'ابتدائی موڈ',example:'رنگوں کا نمونہ',property:'پراپرٹی کی تفصیلات',sample:'متن، کارڈ اور رابطے کے بٹن اسی رنگ میں نظر آئیں گے۔',action:'رابطہ کریں',
+  settings:'موڈ، زبان اور لے آؤٹ',visitorMode:'ڈارک / لائٹ بٹن آن ہے۔ زائرین آپ کے منتخب رنگوں میں لائٹ یا ڈارک موڈ بدل سکتے ہیں۔ صرف اپنا ابتدائی موڈ دکھانے کے لیے Website controls میں یہ بٹن آف کریں۔',
+  lockedMode:'ڈارک / لائٹ بٹن آف ہے۔ زائرین کو نیچے منتخب کیا گیا ابتدائی موڈ دکھایا جائے گا۔',language:'زبان کا بٹن آن ہو تو پہلے سے منتخب زبان محفوظ رہتی ہے؛ آف ہو تو ابتدائی زبان استعمال ہوتی ہے۔'
+ }:{
+  title:'Public website colours',intro:'Choose the website colours, then Publish changes. Only the admin selects this colour palette.',
+  custom:'Custom colours',customHelp:'Choose your own main and accent colours.',brand:'Main colour',accent:'Accent colour',selected:'Selected theme: ',
+  preview:'Light and dark preview',light:'Light',dark:'Dark',default:'Default mode',example:'Colour example',property:'Property details',sample:'Text, cards and contact buttons use the selected colours.',action:'Get in touch',
+  settings:'Mode, language & layout',visitorMode:'The Dark / light button is on. Visitors can switch modes within your selected colours. To keep everyone on your default mode, turn that button off in Website controls.',
+  lockedMode:'The Dark / light button is off. Visitors use the default mode selected below.',language:'When the language button is on, returning visitors keep their chosen language. When it is off, the default language applies.'
+ };
+ ed.append(node('div',words.intro,'help'));
+ const choicesCard=card(words.title),group=node('fieldset','','theme-presets'),legend=node('legend',words.title,'sr-only');
+ group.id='public-palette-options';group.append(legend);
+ const options=[...T.presets,{id:'custom',label:{en:'Custom colours',ur:'اپنے رنگ'},brandColor:appearance.brandColor,accent:appearance.accent}],choiceViews=[];
+ for(const preset of options){
+  const label=node('label','','theme-choice'),input=node('input','','theme-choice-input'),face=node('span','','theme-choice-face');
+  input.type='radio';input.name='public-palette';input.id='public-palette-'+preset.id;input.value=preset.id;input.checked=appearance.palette===preset.id;
+  const swatches=node('span','','theme-swatches');swatches.setAttribute('aria-hidden','true');
+  for(const color of [preset.brandColor,preset.accent]){const swatch=node('span');swatch.style.backgroundColor=color;swatches.append(swatch);}
+  const name=node('strong',tr(preset.label)),check=node('span','✓','theme-choice-check');check.setAttribute('aria-hidden','true');
+  face.append(swatches,name,check);label.append(input,face);group.append(label);choiceViews.push({preset,input,swatches});
+  input.addEventListener('change',()=>{if(!input.checked)return;T.setPreset(appearance,preset.id);changed();refresh();});
+ }
+ choicesCard.append(group);
+ const status=node('p','','theme-selection-status');status.id='public-palette-status';status.setAttribute('role','status');choicesCard.append(status);
+ const custom=node('div','','theme-custom-colours');custom.id='public-custom-colours';
+ custom.append(node('p',words.customHelp));
+ const customGrid=node('div','','theme-colour-fields'),colourInputs={};
+ for(const [key,title]of [['brandColor',words.brand],['accent',words.accent]]){
+  const label=node('label',title),input=node('input'),value=node('output','','theme-colour-value');
+  input.type='color';input.id='public-colour-'+key;input.dataset.appearanceSetting=key;input.value=appearance[key];value.htmlFor=input.id;value.textContent=appearance[key].toUpperCase();
+  const row=node('span','','theme-colour-row');row.append(input,value);label.append(row);customGrid.append(label);colourInputs[key]={input,value};
+  input.addEventListener('input',()=>{appearance.palette='custom';appearance[key]=input.value;changed();refresh();});
+ }
+ custom.append(customGrid);choicesCard.append(custom);
+ const previews=card(words.preview),previewGrid=node('div','','theme-preview-grid'),previewViews=[];
+ for(const mode of ['light','dark']){
+  const preview=node('article','','theme-preview');preview.dataset.previewMode=mode;preview.setAttribute('aria-label',words[mode]+' — '+words.example);
+  const heading=node('div','','theme-preview-heading'),modeName=node('strong',words[mode]),defaultBadge=node('span',words.default,'theme-default-badge');heading.append(modeName,defaultBadge);
+  const banner=node('div','','theme-preview-banner');banner.append(node('small',tr(content.brand)),node('strong',words.example));
+  const body=node('div','','theme-preview-body'),sampleCard=node('div','','theme-preview-card'),cta=node('span',words.action,'theme-preview-action');
+  sampleCard.append(node('strong',words.property),node('p',words.sample),cta);body.append(sampleCard);preview.append(heading,banner,body);previewGrid.append(preview);previewViews.push({preview,defaultBadge,mode});
+ }
+ previews.append(previewGrid);
+ const settings=card(words.settings),modeHelp=node('p','','theme-mode-help');
+ settings.append(modeHelp,node('p',words.language,'theme-mode-help'));
+ for(const key of Object.keys(appearance).filter(key=>!['palette','brandColor','accent'].includes(key)))field(settings,appearance,key,['appearance'],{onChange:refresh});
+ function refresh(){
+  const selected=options.find(preset=>preset.id===appearance.palette)||options[options.length-1];status.textContent=words.selected+tr(selected.label);
+  for(const choice of choiceViews){choice.input.checked=choice.preset.id===appearance.palette;if(choice.preset.id==='custom'){const swatches=choice.swatches.children;swatches[0].style.backgroundColor=appearance.brandColor;swatches[1].style.backgroundColor=appearance.accent;}}
+  custom.hidden=appearance.palette!=='custom';
+  for(const key of ['brandColor','accent']){const control=colourInputs[key];if(control.input.value!==appearance[key])control.input.value=appearance[key];control.value.textContent=appearance[key].toUpperCase();}
+  for(const {preview,defaultBadge,mode}of previewViews){T.apply(preview,appearance,mode);defaultBadge.hidden=mode!==appearance.defaultTheme;}
+  modeHelp.textContent=window.JSA_FEATURES?.enabled(content,'themeSwitch')===false?words.lockedMode:words.visitorMode;
+ }
+ refresh();
+}
+
 function renderWebsiteControls(){
  const F=window.JSA_FEATURES,ed=$('#editor');
  if(!F){ed.append(node('div','Website controls did not load. Refresh the admin page and try again. / کنٹرول لوڈ نہیں ہوئے، صفحہ دوبارہ کھولیں۔','help'));return;}

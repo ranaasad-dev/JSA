@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 const loaderSource = read('assets/js/remote-content.js');
 const modelSource = read('assets/js/content-model.js');
+const themeSource = read('assets/js/public-theme.js');
 const fixtureContext = { window: {} };
 vm.runInNewContext(read('assets/js/site-content.js'), fixtureContext);
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -64,7 +65,12 @@ function harness(plans, options = {}) {
   const timers = new Map(), calls = [], updates = [];
   const loading = new Element(), error = new Element(true), retry = new Element(true), panel = new Element();
   panel.querySelector = selector => ({ '[data-state-loading]': loading, '[data-state-error]': error, '[data-state-retry]': retry })[selector];
-  const root = { dataset: { contentState: 'loading' }, lang: 'en', dir: 'ltr', style: { setProperty() {} } };
+  const styles = new Map();
+  const root = { dataset: { contentState: 'loading' }, lang: 'en', dir: 'ltr',
+    setAttribute(name, value) { if (name.startsWith('data-')) this.dataset[name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = String(value); }, style: {
+    setProperty(key, value) { styles.set(key, String(value)); },
+    getPropertyValue(key) { return styles.get(key) || ''; }
+  } };
   const document = new Events();
   Object.assign(document, {
     documentElement: root, body: new Element(), visibilityState: 'visible',
@@ -91,6 +97,9 @@ function harness(plans, options = {}) {
       catch (error) { return Promise.reject(error); }
     }
   });
+  vm.runInContext(read('assets/js/preferences.js'), context, { filename: 'preferences.js' });
+  vm.runInContext(read('assets/js/feature-controls.js'), context, { filename: 'feature-controls.js' });
+  if (!options.missingTheme) vm.runInContext(themeSource, context, { filename: 'public-theme.js' });
   vm.runInContext(modelSource, context, { filename: 'content-model.js' });
   document.addEventListener('jsa:content-updated', () => updates.push(copy(window.SITE_CONTENT)));
   vm.runInContext(loaderSource, context, { filename: 'remote-content.js' });
@@ -310,4 +319,48 @@ test('current appearance uses administrator defaults while respecting saved visi
   preferred.root.dataset.theme = 'light';
   await preferred.window.JSA_CONTENT_READY;
   assert.equal(preferred.root.lang, 'en'); assert.equal(preferred.root.dataset.theme, 'light');
+});
+
+test('the published palette is applied before revealing content and visitors cannot override its colours', async () => {
+  const content = currentContent();
+  content.appearance = { palette: 'classic-estate', defaultLanguage: 'en', defaultTheme: 'light', brandColor: '#164d3b', accent: '#aa8137' };
+  const h = harness([published(content)], { preferences: { 'joyia-theme': 'dark', 'joyia-palette': 'burgundy-gold' } });
+  await h.window.JSA_CONTENT_READY;
+  assert.equal(h.root.dataset.contentState, 'loading');
+  assert.equal(h.root.dataset.theme, 'dark');
+  assert.equal(h.root.dataset.palette, 'classic-estate');
+  assert.equal(h.root.style.getPropertyValue('--navy'), '#164d3b');
+  const expected = h.window.JSA_THEME.tokens(h.window.SITE_CONTENT.appearance, 'dark');
+  for (const key of ['--bg', '--card', '--text', '--muted', '--on-brand']) {
+    assert.equal(h.root.style.getPropertyValue(key), expected[key], key);
+  }
+  h.reveal();
+  assert.equal(h.root.dataset.contentState, 'ready');
+});
+
+test('publishing a different palette replaces colours and the disabled mode switch enforces the admin default', async () => {
+  const first = currentContent();
+  first.appearance = { palette: 'classic-estate', defaultLanguage: 'en', defaultTheme: 'light', brandColor: '#164d3b', accent: '#aa8137' };
+  const next = copy(first);
+  next.appearance = { ...first.appearance, palette: 'burgundy-gold', brandColor: '#641e36', accent: '#dab871' };
+  next.featureControls = { themeSwitch: false };
+  const h = harness([published(first), published(next)], { preferences: { 'joyia-theme': 'dark' } });
+  await h.window.JSA_CONTENT_READY;
+  h.reveal();
+  const previousBackground = h.root.style.getPropertyValue('--bg');
+  await h.window.JSA_PUBLIC_CONTENT.refresh();
+  assert.equal(h.root.dataset.theme, 'light');
+  assert.equal(h.root.dataset.palette, 'burgundy-gold');
+  assert.equal(h.root.style.getPropertyValue('--navy'), '#641e36');
+  assert.notEqual(h.root.style.getPropertyValue('--bg'), previousBackground);
+  const expected = h.window.JSA_THEME.tokens(h.window.SITE_CONTENT.appearance, 'light');
+  for (const [key, value] of Object.entries(expected)) assert.equal(h.root.style.getPropertyValue(key), value, key);
+});
+
+test('a missing palette module offers retry instead of revealing a partially coloured page', async () => {
+  const h = harness([published()], { missingTheme: true });
+  assert.equal(await h.window.JSA_CONTENT_READY, null);
+  assert.equal(h.root.dataset.contentState, 'error');
+  assert.equal(h.retry.hidden, false);
+  assert.equal(h.calls.length, 0);
 });

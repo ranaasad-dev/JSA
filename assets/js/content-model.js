@@ -48,6 +48,7 @@ function normalize(input){
  c.remembrance.arabicVerse??='كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ ۖ ثُمَّ إِلَيْنَا تُرْجَعُونَ';
  c.remembrance.arabicPrayer??='إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ';
  c.remembrance.hadithUrl??='https://sunnah.com/muslim:1631';
+ window.JSA_THEME?.normalize(c.appearance);
  window.JSA_FEATURES?.normalize(c);
  return c;
 }
@@ -61,6 +62,7 @@ function safeUrl(value,kind='link'){
 }
 function validate(c){
  window.JSA_FEATURES?.validate(c);
+ window.JSA_THEME?.validate(c.appearance);
  const fail=m=>{throw new Error(m)};
  for(const k of ['brand','owner','headline','intro','labels','developer','remembrance'])if(!c[k]||typeof c[k]!=='object')fail('Missing content section: '+k);
  for(const k of ['services','sizes','steps','faq','gallery','categories','navigation'])if(!Array.isArray(c[k]))fail('Invalid list: '+k);

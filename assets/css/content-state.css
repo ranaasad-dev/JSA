@@ -8,7 +8,7 @@ html[data-content-state="error"] body>:not(#site-content-state):not(script):not(
 html[data-content-state="error"] .site-state-mark{animation:none;border-color:var(--line,#d7e0dc)}
 .site-state-card p{margin:8px 0;font-size:16px;line-height:1.8}
 .site-state-card p[lang="ur"]{font-family:"Segoe UI",Tahoma,sans-serif}
-.site-state-retry{margin-top:18px;min-height:46px;padding:10px 20px;border:1px solid var(--gold,#b89440);border-radius:10px;background:var(--navy,#064e3b);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.site-state-retry{margin-top:18px;min-height:46px;padding:10px 20px;border:1px solid var(--gold,#b89440);border-radius:10px;background:var(--navy,#064e3b);color:var(--on-brand,#fff);font:inherit;font-weight:700;cursor:pointer}
 .site-state-retry:focus-visible{outline:3px solid var(--gold,#b89440);outline-offset:4px}
 @keyframes site-state-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.site-state-mark{animation:none}}

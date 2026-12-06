@@ -209,3 +209,48 @@ html[data-owner-portrait=off] .owner-profile{grid-template-columns:1fr}
 .office-hero-layout:has(.office-hero-photo[data-feature-off]){grid-template-columns:1fr}
 .office-info-grid:has(>.office-info-card[data-feature-off]){grid-template-columns:1fr}
 @media(max-width:700px){.page-unavailable{min-height:45vh;padding-block:42px}.unavailable-links{width:100%;gap:10px}.unavailable-links a{flex:1 1 130px}}
+
+/* Published colour palettes change colours only; all layout and feature hooks stay shared.
+   Foreground tokens are paired with their actual surfaces, including custom colours. */
+html[data-palette] :where(:focus-visible){outline-color:var(--focus,#bf8e2e)}
+html[data-palette] nav a[aria-current]{border-color:var(--accent-text,#89652a)}
+html[data-palette] .controls button:hover{border-color:var(--border-strong,var(--gold))}
+html[data-palette] .property-search input::placeholder{color:var(--muted);opacity:1}
+html[data-palette] .owner-nav:hover,html[data-palette] .owner-nav:focus-visible{outline-color:var(--focus,#bf8e2e)}
+html[data-palette] .kicker,html[data-palette] .step-number,html[data-palette] .empty-icon,html[data-palette] .service-no,html[data-palette] .developer-signature strong,html[data-palette] .developer-brand,html[data-palette] .office-card-kicker,html[data-palette] .office-time-icon{color:var(--accent-text,#89652a)}
+html[data-palette] .gold,html[data-palette] .back-to-top{color:var(--on-accent,#132b3d);background:linear-gradient(120deg,var(--gold-light),var(--gold))}
+html[data-palette] .back-to-top{border-color:var(--border-strong,var(--gold));box-shadow:0 5px 18px var(--shadow-strong,#001a3350)}
+html[data-palette] .skip{color:var(--on-accent,#132b3d)}
+html[data-palette] .profile-call,html[data-palette] #owner-close,html[data-palette] #close-photo,html[data-palette] .mobile-contact a[data-link=call],html[data-palette] .gallery-filters button[aria-pressed=true],html[data-palette] .property-search-toggle,html[data-palette] .map-button,html[data-palette] .action-icon{color:var(--on-brand,#fff)}
+html[data-palette] .property-filter-badge,html[data-palette] .social-links a:hover{color:var(--on-accent,#132b3d)}
+html[data-palette] .map-button{border-color:var(--border-strong,var(--gold));box-shadow:0 5px 14px var(--shadow-soft,#001b3020)}
+html[data-palette] .contact-person,html[data-palette] .contact-person p,html[data-palette] .contact-person .kicker,html[data-palette] .contact-person .number,html[data-palette] .announcement,html[data-palette] .ticker-heading{color:var(--on-brand,#fff)}
+html[data-palette] .hero,html[data-palette] .office-hero{background:radial-gradient(ellipse at 85% 20%,var(--hero-glow,#174c75),transparent 60%),var(--deep);color:var(--hero-text,#fff)}
+html[data-palette] .landscape-hero{background:var(--deep)}
+html[data-palette] .landscape-hero h1{color:var(--hero-text,#fff)}
+html[data-palette] .hero .lead,html[data-palette] .office-intro,html[data-palette] .hero-bottom,html[data-palette] .hero-bottom p{color:var(--hero-muted,#e4ebef)}
+html[data-palette] .eyebrow,html[data-palette] .hero .kicker,html[data-palette] .office-hero .kicker,html[data-palette] .hero-note,html[data-palette] .hero-bottom .number,html[data-palette] .hero .portrait figcaption span,html[data-palette] .hero .portrait .number{color:var(--hero-accent,#f4db9a)}
+html[data-palette] .hero .line{background:var(--hero-accent,var(--gold))}
+html[data-palette] .hero-secondary{background:var(--hero-overlay-base,#061e3270);border-color:var(--hero-accent,#ffffff80);color:var(--hero-text,#fff)}
+html[data-palette] .office-call{border-color:var(--hero-accent,#ffffff80);color:var(--hero-text,#fff)}
+html[data-palette] .hero-shade{background:linear-gradient(90deg,var(--hero-overlay-strong,#021422f0) 0%,var(--hero-overlay-mid,#021422cc) 35%,var(--hero-overlay-faint,#02142233) 78%),linear-gradient(0deg,var(--hero-overlay-base,#021422bf),transparent 35%)}
+html[data-palette][dir=rtl] .hero-shade{background:linear-gradient(270deg,var(--hero-overlay-strong,#021422f0) 0%,var(--hero-overlay-mid,#021422cc) 35%,var(--hero-overlay-faint,#02142233) 78%),linear-gradient(0deg,var(--hero-overlay-base,#021422bf),transparent 35%)}
+html[data-palette] .sizes-band{background:radial-gradient(ellipse at top right,var(--hero-glow,#194e70),transparent 65%),var(--deep);border-color:var(--hero-accent,#d0af63);color:var(--hero-text,#fff)}
+html[data-palette] .sizes-band .kicker,html[data-palette] .sizes-band p{color:var(--hero-muted,#d0dce5)}
+html[data-palette] .size{background:var(--hero-overlay-base,#00192f55);border-color:var(--hero-accent,var(--gold));color:var(--hero-accent,#f4db9a);box-shadow:inset 0 1px 0 #ffffff18,0 8px 18px var(--shadow-soft,#00152538)}
+html[data-palette] .service{background:linear-gradient(140deg,var(--service-start,var(--card)),var(--service-end,var(--bg)));border-color:var(--line);border-bottom-color:var(--service-edge,var(--gold));box-shadow:0 9px 0 var(--service-shadow,#dbe2e8),0 17px 27px var(--shadow-soft,#0b294515),inset 0 1px 0 #ffffff18}
+html[data-palette] .service-top .service-no{color:var(--accent-text,#89652a)}
+html[data-palette] .service-icon{background:var(--icon-bg,#eed395);color:var(--icon-fg,#173f5a);border-color:var(--icon-line,#d9b76c);box-shadow:0 5px 12px var(--shadow-soft,#122b4315)}
+html[data-palette] .office-hero-photo,html[data-palette] .office-hero-photo img,html[data-palette] .office-gallery img,html[data-palette] .gallery-grid img,html[data-palette] .photo-open{background:var(--image-surface,#102e43)}
+html[data-palette] .office-hero-photo{border-color:var(--hero-accent,#d4b66b);box-shadow:0 20px 50px var(--shadow-strong,#00111b66)}
+html[data-palette] #lightbox::backdrop,html[data-palette] #owner-dialog::backdrop,html[data-palette] #developer-dialog::backdrop{background:var(--overlay,#00111be8)}
+html[data-palette] .developer-symbol,html[data-palette] .developer-message{color:var(--on-brand,#f4db9a)}
+html[data-palette] header{box-shadow:0 3px 15px var(--shadow-soft,#001a3312)}
+html[data-palette] .controls button{box-shadow:0 3px 12px var(--shadow-soft,#001a3310)}
+html[data-palette][data-menu-layout=menu] #main-navigation{box-shadow:0 12px 35px var(--shadow-strong,#001a3330)}
+/* Keep hover feedback without brightening a contrast-checked text/background pair. */
+html[data-palette] .button:hover,html[data-palette] .back-to-top:hover,html[data-palette] .property-search-toggle:hover{filter:none;box-shadow:0 4px 16px var(--shadow-strong,#0003)}
+/* These independent identities and semantic status/error colours are not public palettes. */
+#memorial-dialog{--focus:#d4af37}
+@media(prefers-reduced-motion:no-preference){html[data-palette] .service:hover{border-color:var(--border-strong,var(--gold));border-bottom-color:var(--service-edge,var(--gold))}}
+@media(max-width:700px){html[data-palette] .hero-shade,html[data-palette][dir=rtl] .hero-shade{background:linear-gradient(180deg,var(--hero-overlay-strong,#031b30cf),var(--hero-overlay-mid,#031b30b8) 65%,var(--hero-overlay-strong,#031b30e8))}}

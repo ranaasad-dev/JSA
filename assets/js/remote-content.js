@@ -35,8 +35,7 @@ function applyAppearance(content){
   }
   if(window.JSA_FEATURES?.enabled(content,'themeSwitch')===false||!localStorage.getItem('joyia-theme'))root.dataset.theme=appearance.defaultTheme;
  }catch(e){root.lang=appearance.defaultLanguage;root.dir=root.lang==='ur'?'rtl':'ltr';root.dataset.theme=appearance.defaultTheme;}
- root.style.setProperty('--gold',appearance.accent);
- root.style.setProperty('--navy',appearance.brandColor);
+ window.JSA_THEME.apply(root,appearance,root.dataset.theme);
  root.style.setProperty('--body-font-size',appearance.fontSize+'px');
  root.dataset.menuLayout=appearance.menuLayout;
  root.dataset.font=appearance.font;
@@ -44,7 +43,7 @@ function applyAppearance(content){
 }
 async function readPublished(){
  const cfg=window.JSA_CONFIG, model=window.JSA_MODEL;
- if(!cfg?.url||!cfg?.key||!model)throw Error('Content configuration unavailable');
+ if(!cfg?.url||!cfg?.key||!model||!window.JSA_THEME)throw Error('Content configuration unavailable');
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),REQUEST_TIMEOUT);
  try{
