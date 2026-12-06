@@ -17,6 +17,7 @@
     search: ['M21 21l-5-5', 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0'],
     close: ['M6 6l12 12M6 18L18 6'],
     overview: ['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+    controls: ['M7 5h10a7 7 0 0 1 0 14H7A7 7 0 0 1 7 5', 'M10 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
     home: ['M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7'],
     properties: ['M4 21V5h10v16M14 10h6v11M2 21h20M8 8h2M8 12h2M8 16h2M17 14h1M17 18h1'],
     media: ['M3 3h18v18H3zM3 16l5-5 5 5 3-3 5 5M8 7h.01'],
@@ -42,13 +43,13 @@
     language: ['M3 5h12M9 3v2M5 5c0 6 6 9 9 10M13 5c0 6-6 9-10 10M14 21l4-11 4 11M15 18h6']
   };
   const groups = [
-    { id:'manage', en:'Daily workspace', ur:'روزمرہ کام', icon:'overview', items:['overview','properties','media','inquiries'] },
+    { id:'manage', en:'Daily workspace', ur:'روزمرہ کام', icon:'overview', items:['overview','controls','properties','media','inquiries'] },
     { id:'business', en:'Business & pages', ur:'کاروبار اور صفحات', icon:'home', items:['brand','home','services','contact','office'] },
     { id:'connect', en:'Connect & share', ur:'رابطے اور مواد', icon:'social', items:['whatsapp-button','social','announcement','memorial','developer'] },
     { id:'settings', en:'Website settings', ur:'ویب سائٹ سیٹنگز', icon:'appearance', items:['categories','navigation','appearance','labels','seo','backup'] }
   ];
   const aliases = {
-    overview:'dashboard summary home jaiza', properties:'property plot plots house land gallery poster price qeemat raqba location پراپرٹی پلاٹ مکان زمین پوسٹر قیمت رقبہ',
+    overview:'dashboard summary home jaiza', controls:'website controls toggle switch features pages enable disable show hide on off band khol settings کنٹرول بند چالو صفحات فیچرز دکھائیں چھپائیں', properties:'property plot plots house land gallery poster price qeemat raqba location پراپرٹی پلاٹ مکان زمین پوسٹر قیمت رقبہ',
     media:'images photos picture tasveer upload تصاویر تصویر', brand:'logo owner profile malik rana irfan لوگو مالک پروفائل رانا عرفان',
     home:'homepage banner hero image front ہوم بینر', services:'about khidmat تعارف خدمات', contact:'phone call whatsapp address email rabta فون واٹس ایپ پتہ رابطہ',
     office:'location map timings schedule daftar hours لوکیشن اوقات دفتر نقشہ', 'whatsapp-button':'whatsapp floating chat button wa واٹس ایپ بٹن',

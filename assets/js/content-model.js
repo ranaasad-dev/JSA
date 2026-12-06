@@ -15,6 +15,7 @@ function validatePropertySearch(p){
  if((p.landArea!==undefined&&p.landArea!==null)!==Boolean(unit))throw Error('Enter both land area and its unit, or leave both blank, for '+ref+'. / رقبہ اور اکائی دونوں درج کریں یا دونوں خالی چھوڑیں۔');
 }
 function normalize(input){
+ window.JSA_FEATURES?.validate(input);
  // Check before JSON cloning, which would otherwise turn NaN/Infinity into null.
  if(Array.isArray(input.gallery))for(const p of input.gallery)if(p&&typeof p==='object')validatePropertySearch(p);
  const c=clone(input);
@@ -47,6 +48,7 @@ function normalize(input){
  c.remembrance.arabicVerse??='كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ ۖ ثُمَّ إِلَيْنَا تُرْجَعُونَ';
  c.remembrance.arabicPrayer??='إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ';
  c.remembrance.hadithUrl??='https://sunnah.com/muslim:1631';
+ window.JSA_FEATURES?.normalize(c);
  return c;
 }
 function safeUrl(value,kind='link'){
@@ -55,9 +57,10 @@ function safeUrl(value,kind='link'){
  if(/[\u0000-\u0020\\]/.test(value))return false;
  if(kind==='image')return /^https:\/\//i.test(value)||/^assets\/images\/[\w./%-]+$/i.test(value);
  if(kind==='audio')return /^https:\/\//i.test(value)||/^assets\/audio\/[\w./%-]+$/i.test(value);
- return /^(https?:\/\/|mailto:|tel:)/i.test(value)||/^(?:index|gallery|contact|office)\.html(?:#[\w-]+)?$/.test(value)||/^#[\w-]+$/.test(value);
+ return /^(https?:\/\/|mailto:|tel:)/i.test(value)||/^(?:index|gallery|owner|contact|office)\.html(?:#[\w-]+)?$/.test(value)||/^#[\w-]+$/.test(value);
 }
 function validate(c){
+ window.JSA_FEATURES?.validate(c);
  const fail=m=>{throw new Error(m)};
  for(const k of ['brand','owner','headline','intro','labels','developer','remembrance'])if(!c[k]||typeof c[k]!=='object')fail('Missing content section: '+k);
  for(const k of ['services','sizes','steps','faq','gallery','categories','navigation'])if(!Array.isArray(c[k]))fail('Invalid list: '+k);

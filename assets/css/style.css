@@ -196,3 +196,16 @@ html[lang=ur] .property-search-toggle,html[lang=ur] .property-category-group leg
   width:46px;height:46px;
  }
 }
+
+/* Published feature switches leave DOM hooks intact while hiding inactive UI. */
+[data-feature-off],[data-route-off]{display:none!important}
+.page-unavailable{min-height:48vh;max-width:880px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-block:72px}
+.page-unavailable h1{font-size:clamp(30px,4vw,48px);margin-bottom:18px}
+.page-unavailable>p{max-width:680px}
+.unavailable-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.unavailable-links a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 20px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font-size:15px;font-weight:700}
+.unavailable-links a:hover{border-color:var(--gold)}
+html[data-owner-portrait=off] .owner-profile{grid-template-columns:1fr}
+.office-hero-layout:has(.office-hero-photo[data-feature-off]){grid-template-columns:1fr}
+.office-info-grid:has(>.office-info-card[data-feature-off]){grid-template-columns:1fr}
+@media(max-width:700px){.page-unavailable{min-height:45vh;padding-block:42px}.unavailable-links{width:100%;gap:10px}.unavailable-links a{flex:1 1 130px}}

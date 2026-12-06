@@ -6,7 +6,9 @@ let client,content=M.normalize(window.SITE_CONTENT),stamp=null,dirty=false,activ
 const clone=M.clone,bi=M.bi;
 const replacedImages=new Set();
 const propertySearchDrafts=new WeakMap();
-const sections=[['overview','Overview','جائزہ'],['properties','Properties & gallery','پراپرٹیز اور گیلری'],['media','Image library','تصاویر'],['brand','Brand & owner','برانڈ اور مالک'],['home','Homepage','ہوم پیج'],['services','Services & About','خدمات اور تعارف'],['contact','Contact details','رابطے کی تفصیلات'],['office','Our office','ہمارا دفتر'],['whatsapp-button','WhatsApp button','واٹس ایپ بٹن'],['social','Social media','سوشل میڈیا'],['developer','Developer information','ڈویلپر کی معلومات'],['memorial','Memorial & prayer','یادِ رفتگاں'],['categories','Categories','اقسام'],['navigation','Navigation','مینو'],['appearance','Appearance','تھیم'],['announcement','Announcements','اعلانات'],['seo','SEO & sharing','سرچ اور شیئرنگ'],['inquiries','Private enquiry notes','نجی انکوائری نوٹس'],['labels','Website labels','ویب سائٹ کے الفاظ'],['backup','Backup & restore','بیک اَپ']];
+let controlQuery='';
+const controlOpenGroups=new Set(['pages']);
+const sections=[['overview','Overview','جائزہ'],['controls','Website controls','ویب سائٹ کنٹرول'],['properties','Properties & gallery','پراپرٹیز اور گیلری'],['media','Image library','تصاویر'],['brand','Brand & owner','برانڈ اور مالک'],['home','Homepage','ہوم پیج'],['services','Services & About','خدمات اور تعارف'],['contact','Contact details','رابطے کی تفصیلات'],['office','Our office','ہمارا دفتر'],['whatsapp-button','WhatsApp button','واٹس ایپ بٹن'],['social','Social media','سوشل میڈیا'],['developer','Developer information','ڈویلپر کی معلومات'],['memorial','Memorial & prayer','یادِ رفتگاں'],['categories','Categories','اقسام'],['navigation','Navigation','مینو'],['appearance','Appearance','تھیم'],['announcement','Announcements','اعلانات'],['seo','SEO & sharing','سرچ اور شیئرنگ'],['inquiries','Private enquiry notes','نجی انکوائری نوٹس'],['labels','Website labels','ویب سائٹ کے الفاظ'],['backup','Backup & restore','بیک اَپ']];
 const names={days:'Office days / دفتر کے دن',opening:'Opening time / کھلنے کا وقت',closing:'Closing time / بند ہونے کا وقت',showClock:'Show Pakistan clock / پاکستان کا وقت دکھائیں',category:'Category / قسم',status:'Status / حیثیت',services:'Services / خدمات',sizes:'Plot sizes / پلاٹ سائز',steps:'Enquiry steps / رابطے کے مراحل',faq:'Questions & answers / سوال جواب',brand:'Business name / کاروبار کا نام',owner:'Owner name / مالک',headline:'Main headline / مرکزی عنوان',intro:'Introduction / تعارف',slogan:'Slogan / نعرہ',ownerBio:'Owner biography / مالک کا تعارف',logo:'Business logo / لوگو',portrait:'Owner picture / مالک کی تصویر',heroImage:'Homepage banner / ہوم بینر',poster:'Business poster / پوسٹر',about:'About us / ہمارے بارے میں',installment:'Instalment heading / قسطوں کا عنوان',installmentNote:'Instalment information / قسطوں کی معلومات',officeHours:'Office hours / دفتر کے اوقات',address:'Office address / پتہ',phone:'Display phone / فون نمبر',call:'Call link (tel:+923...)',whatsapp:'WhatsApp link (https://wa.me/923...)',directions:'Google Maps link',email:'Email',tiktok:'TikTok link',caption:'Title / عنوان',alt:'Image description / تصویر کی وضاحت',size:'Size / رقبہ',area:'Location / علاقہ',demand:'Confirmed demand / تصدیق شدہ قیمت',type:'Property type / پراپرٹی کی قسم',id:'Reference / حوالہ نمبر',updated:'Last updated / آخری اپ ڈیٹ',title:'Title / عنوان',text:'Description / تفصیل',name:'Name / نام',url:'Link / لنک',visible:'Show in menu / مینو میں دکھائیں',shape:'Button shape / شکل',position:'Position / جگہ',color:'Button colour / رنگ',profileDetails:'Profile details / پروفائل تفصیلات',menuLayout:'Menu layout / مینو انداز',value:'Detail / تفصیل',platform:'Platform / پلیٹ فارم',fontSize:'Website font size / فونٹ سائز',headingStyle:'Heading style / سرخی کا انداز',palette:'Theme preset / تھیم',headline:'Headline / سرخی',speed:'Scroll duration seconds / دورانیہ (سیکنڈ)',enabled:'Show announcement / اعلان دکھائیں',brandColor:'Brand colour / برانڈ رنگ',font:'English font / انگریزی فونٹ',role:'Role / عہدہ',education:'Education / تعلیم',defaultTheme:'Default theme / ابتدائی تھیم',defaultLanguage:'Default language / ابتدائی زبان',accent:'Accent colour / رنگ',description:'Description / تفصیل',shareImage:'Social sharing picture',image:'Picture / تصویر',icon:'Icon / آئیکن',src:'File link / فائل لنک'};
 function node(tag,text='',cls=''){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function button(label,fn,cls=''){const b=node('button',label,cls);b.type='button';b.onclick=fn;return b}
@@ -49,30 +51,115 @@ function render(){renderNav();$('#section-title').textContent=sections.find(s=>s
  if(active==='overview'){
   const stats=node('div','','stats');for(const [count,label]of [[content.gallery.length,'Properties / پراپرٹیز'],[content.gallery.filter(p=>p.status==='available').length,'Available / دستیاب'],[content.gallery.filter(p=>p.status==='sold').length,'Sold / فروخت شدہ']]){const s=node('div','','stat');s.append(node('span',label),node('strong',String(count)));stats.append(s)}ed.append(stats);
   const c=card('Your next update');c.append(node('p','Properties & gallery mein Add property dabayein, pictures upload karein aur Publish changes se website par dikhayein. Text ke English aur Urdu fields alag hain.'));c.append(button('+ Add your first / next property',addProperty,'primary'));
+  const visibility=card('Website controls / ویب سائٹ کنٹرول');visibility.append(node('p','Choose which pages and features visitors can use. Switches keep your existing content; Publish changes applies your choices. / صفحات اور فیچرز کو اپنی مرضی سے آن یا آف کریں، پھر Publish changes دبائیں۔'),button('Manage page & feature switches / کنٹرول کھولیں',()=>{active='controls';render();window.JSA_ADMIN_UI?.afterNavigate();}));
   const h=card('Existing features preserved');h.append(node('p','Firebase memorial totals, personal counters, both recitations, the memorial portrait, Ayat, Hadith, and developer links remain part of the website. Counts are not stored or reset by this dashboard.'));
   const note=node('div','First publish saves the bundled website content. Your gallery starts empty. Admin changes appear when a visitor loads or refreshes a public page.','help');ed.append(note);
- }else if(active==='properties')renderProperties();
+ }else if(active==='controls')renderWebsiteControls();
+ else if(active==='properties')renderProperties();
  else if(active==='media')renderMedia();
  else if(active==='brand'){ed.append(node('div','Upload the business logo once and Publish changes. The public pages, admin login, dashboard and browser tab use the same published logo. Unsaved previews below do not change the live logo. / لوگو ایک بار اپ لوڈ کر کے Publish کریں؛ یہی لوگو پبلک اور ایڈمن دونوں جگہ ہوگا۔','help'));fieldsCard('Business & owner',['brand','owner','ownerBio','profileDetails','logo','portrait','poster']);}
  else if(active==='home')fieldsCard('Homepage',['headline','intro','slogan','heroImage','installment','installmentNote','sizes','steps']);
  else if(active==='services')fieldsCard('About & services',['about','services','faq']);
  else if(active==='contact')fieldsCard('Contact & office',['phone','call','whatsapp','email','address','officeHours','directions','tiktok']);
- else if(active==='office'){ed.append(node('div','Edit office text and photos here. Address, phone, WhatsApp and map are shared with Contact details. Upload each photo, then Publish changes. Removing a photo from this list does not delete its file; review Image library for cleanup.','help'));fieldsCard('Office page / ہمارا دفتر',['title','intro','photos'],content.office,['office']);ed.append(node('div','Enable office hours only after setting opening and closing times. Days can be written in English and Urdu. Pakistan clock can be shown or hidden.','help'));fieldsCard('Existing office hours & clock / موجودہ اوقات',['enabled','days','opening','closing','showClock'],content.office.schedule,['office','schedule']);renderWeeklyHours();}
- else if(active==='whatsapp-button'){ed.append(node('div','Show or hide WhatsApp on both desktop and mobile. On mobile, Call stays bottom-left and WhatsApp floats above the bottom-right area in both languages. The position setting below applies to desktop. / موبائل پر کال بائیں اور واٹس ایپ دائیں اوپر رہیں گے؛ زبان بدلنے سے جگہ نہیں بدلے گی۔','help'));fieldsCard('Floating WhatsApp button',Object.keys(content.whatsappButton),content.whatsappButton,['whatsappButton']);}
+ else if(active==='office'){ed.append(node('div','Edit office text and photos here. Address, phone, WhatsApp and map are shared with Contact details. Upload each photo, then Publish changes. Removing a photo from this list does not delete its file; review Image library for cleanup.','help'));fieldsCard('Office page / ہمارا دفتر',['title','intro','photos'],content.office,['office']);ed.append(node('div','Enable office hours only after setting opening and closing times. Days can be written in English and Urdu. Website controls manages the public hours section; the clock switch is shared with it.','help'));fieldsCard('Existing office hours & clock / موجودہ اوقات',['enabled','days','opening','closing','showClock'],content.office.schedule,['office','schedule']);renderWeeklyHours();}
+ else if(active==='whatsapp-button'){ed.append(node('div','Show or hide WhatsApp on both desktop and mobile. On mobile, Call stays bottom-left and WhatsApp floats above the bottom-right area in both languages. The position setting below applies to desktop. This Show switch is shared with Website controls; the main WhatsApp switch there also controls all WhatsApp links. / موبائل پر کال بائیں اور واٹس ایپ دائیں اوپر رہیں گے؛ زبان بدلنے سے جگہ نہیں بدلے گی۔','help'));fieldsCard('Floating WhatsApp button',Object.keys(content.whatsappButton),content.whatsappButton,['whatsappButton']);}
  else if(active==='social'){ed.append(node('div','Add a platform, enter its full HTTPS link and publish. Remove or hide accounts you do not want to show.','help'));fieldsCard('Social media',['socialLinks']);}
  else if(active==='developer'){ed.append(node('div','AJTech card in the JSA popup is edited below. The separate ajtech-connect website is managed separately. Publish changes to update JSA.','help'));fieldsCard('AJTech digital card',Object.keys(content.developer.card),content.developer.card,['developer','card']);}
  else if(active==='memorial'){
   ed.append(node('div','Counter order is fixed so existing totals keep their meaning. Editing text does not reset Firebase counts. Audio files remain on GitHub; enter their existing file paths or HTTPS URLs.','help'));
   fieldsCard('Memorial & prayer',['memorial']);fieldsCard('Memorial content',Object.keys(content.remembrance),content.remembrance,['remembrance']);
  }else if(active==='categories')fieldsCard('Gallery categories',['categories']);
- else if(active==='navigation'){ed.append(node('div','Reorder, rename or hide ordinary menu links. The special memorial button remains in the menu.','help'));fieldsCard('Navigation links',['navigation']);}
+ else if(active==='navigation'){ed.append(node('div','Reorder, rename or hide menu links here. Website controls also hides links to disabled pages and controls the memorial button. / بند صفحات اور یادِ رفتگاں کے بٹن کے لیے Website controls استعمال کریں۔','help'));fieldsCard('Navigation links',['navigation']);}
  else if(active==='appearance'){ed.append(node('div','Default theme/language applies to new visitors. Visitors who already chose a theme/language keep their preference.','help'));fieldsCard('Appearance',Object.keys(content.appearance),content.appearance,['appearance']);}
- else if(active==='announcement'){ed.append(node('div','Set English and Urdu headline and message. Duration is in seconds: a smaller number moves faster.','help'));fieldsCard('Moving announcements',Object.keys(content.announcement),content.announcement,['announcement']);}
+ else if(active==='announcement'){ed.append(node('div','Set English and Urdu headline and message. The Show switch is shared with Website controls. Duration is in seconds: a smaller number moves faster.','help'));fieldsCard('Moving announcements',Object.keys(content.announcement),content.announcement,['announcement']);}
  else if(active==='seo'){ed.append(node('div','These settings update browser metadata. WhatsApp previews and search crawlers need static HTML metadata too. Use Backup → Export static SEO file and the included apply-seo.py script before GitHub deployment.','help'));fieldsCard('Basic SEO',Object.keys(content.seo),content.seo,['seo']);}
  else if(active==='labels'){
   const search=node('input','','search');search.placeholder='Search label / عنوان تلاش کریں';search.value=query;search.oninput=()=>{query=search.value;renderLabels()};const bar=node('div','','sticky-search');bar.append(search);ed.append(bar,node('div','','label-fields'));renderLabels();
  }else if(active==='inquiries')renderInquiries();else if(active==='backup')renderBackup();
  window.JSA_ADMIN_UI?.afterRender();
+}
+function renderWebsiteControls(){
+ const F=window.JSA_FEATURES,ed=$('#editor');
+ if(!F){ed.append(node('div','Website controls did not load. Refresh the admin page and try again. / کنٹرول لوڈ نہیں ہوئے، صفحہ دوبارہ کھولیں۔','help'));return;}
+ const tr=value=>value?.[uiLang]||value?.en||'',normalize=value=>String(value).normalize('NFKC').toLocaleLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').trim();
+ const words=uiLang==='ur'?{
+  intro:'اپنی مرضی کے صفحات اور فیچرز آن یا آف کریں، پھر Publish changes دبائیں۔ آف کرنے سے محفوظ تفصیل یا تصاویر حذف نہیں ہوں گی۔ ایڈمن پینل دستیاب رہے گا۔',
+  search:'صفحہ یا فیچر تلاش کریں…',clear:'تلاش صاف کریں',empty:'کوئی کنٹرول نہیں ملا۔ دوسرا لفظ لکھیں یا تلاش صاف کریں۔',on:'آن',off:'آف',
+  paused:'اس ترتیب کو Publish کرنے پر پبلک ویب سائٹ عارضی طور پر بند ہوگی۔ ایڈمن پینل دستیاب رہے گا؛ دوبارہ آن کرکے Publish کیا جا سکتا ہے۔',
+  active:'ویب سائٹ آن ہے۔ نیچے ہر صفحے اور فیچر کی الگ ترتیب منتخب کریں۔',blocked:'فی الحال نظر نہیں آئے گا کیونکہ یہ بند ہے: ',hint:'آپ کی آن والی ترتیب محفوظ ہے۔ متعلقہ کنٹرول دوبارہ آن کرنے پر یہ فیچر واپس آ جائے گا۔'
+ }:{
+  intro:'Switch pages and features on or off, then Publish changes. Turning a switch off keeps its saved content and images. Your admin panel remains available.',
+  search:'Find a page or feature…',clear:'Clear search',empty:'No matching controls. Try another word or clear the search.',on:'On',off:'Off',
+  paused:'Publishing this configuration pauses the public website. Admin remains available; turn the website back on and Publish to restore it.',
+  active:'The website is on. Choose the individual pages and features below.',blocked:'Currently hidden because this is off: ',hint:'Your On choice is retained. This feature returns when its related control is enabled again.'
+ };
+ const aliases={siteEnabled:'website online maintenance pause band chalu',pageHome:'home homepage front',pageProperties:'property gallery poster plots makan zameen',pageOwner:'owner profile malik rana irfan',pageContact:'contact rabta phone',pageOffice:'office daftar location',whatsapp:'whatsapp wa rabta',call:'phone call rabta',homeServices:'services khidmat',propertySearch:'search filter qeemat price raqba area location',announcements:'announcement ticker elan moving heading',memorial:'dua quran tilawat khursheed',developer:'developer asad ajtech',officeHours:'timing waqt daftar'};
+ const lookup=new Map(F.catalog.map(item=>[item.key,item])),rows=new Map(),groupViews=[];
+ const normalizeLabel=label=>normalize([label.en,label.ur].join(' '));
+ ed.append(node('div',words.intro,'help feature-help'));
+ const master=node('div','','card feature-master'),masterNote=node('p','','feature-master-note');
+ masterNote.id='feature-master-note';masterNote.setAttribute('role','status');master.append(masterNote);ed.append(master);
+ const tools=node('div','','toolbar sticky-search feature-tools'),search=node('input','','search');
+ search.id='feature-control-search';search.type='search';search.autocomplete='off';search.spellcheck=false;search.placeholder=words.search;search.value=controlQuery;search.setAttribute('aria-label',words.search);search.setAttribute('aria-controls','feature-control-groups');
+ const clear=button(words.clear,()=>{controlQuery='';search.value='';filter();search.focus();},'feature-clear');
+ tools.append(search,clear);ed.append(tools);
+ const results=node('p','','feature-results');results.id='feature-control-results';results.setAttribute('role','status');results.setAttribute('aria-live','polite');
+ const effective=node('p','','note feature-config-summary');effective.id='feature-control-summary';
+ const groups=node('div','','feature-groups');groups.id='feature-control-groups';
+ const empty=node('div',words.empty,'empty feature-no-results');empty.id='feature-control-empty';empty.hidden=true;
+ ed.append(results,effective,groups,empty);
+ function blockers(item,seen=new Set()){
+  const found=new Set();
+  for(const key of item.parents||[]){if(seen.has(key))continue;seen.add(key);const parent=lookup.get(key);if(!parent)continue;if(!F.raw(content,key))found.add(key);else for(const ancestor of blockers(parent,seen))found.add(ancestor);}
+  return [...found];
+ }
+ function makeRow(item){
+  const row=node('article','','feature-toggle-row');row.dataset.featureKey=item.key;
+  const info=node('div','','feature-copy'),title=node('h3',tr(item.label),'feature-title'),description=node('p',tr(item.description),'feature-description'),dependency=node('p','','feature-dependency');
+  title.id='feature-label-'+item.key;description.id='feature-description-'+item.key;dependency.id='feature-dependency-'+item.key;dependency.hidden=true;
+  info.append(title,description,dependency);
+  const label=node('label','','feature-switch'),input=node('input'),track=node('span','','feature-track'),state=node('span','','feature-switch-state');
+  input.id='feature-'+item.key;input.type='checkbox';input.setAttribute('role','switch');input.dataset.featureControl=item.key;
+  input.setAttribute('aria-labelledby',title.id);input.setAttribute('aria-describedby',description.id+' '+dependency.id);
+  track.setAttribute('aria-hidden','true');state.setAttribute('aria-hidden','true');label.append(input,track,state);
+  input.addEventListener('change',()=>{F.set(content,item.key,input.checked);changed();updateStates();});
+  row.append(info,label);
+  row.dataset.search=normalize(item.key+' '+normalizeLabel(item.label)+' '+normalizeLabel(item.description)+' '+(aliases[item.key]||''));
+  rows.set(item.key,{item,row,input,state,dependency});return row;
+ }
+ const masterItem=lookup.get('siteEnabled');if(masterItem)master.prepend(makeRow(masterItem));
+ for(const group of F.groups){
+  const items=F.catalog.filter(item=>item.group===group.id&&item.key!=='siteEnabled');if(!items.length)continue;
+  const section=node('details','','feature-group');section.dataset.featureGroup=group.id;section.open=controlOpenGroups.has(group.id);
+  const heading=node('summary'),title=node('span',tr(group.label)),count=node('span',String(items.length),'feature-group-count');count.setAttribute('aria-hidden','true');heading.append(title,count);
+  const list=node('div','','feature-group-list');items.forEach(item=>list.append(makeRow(item)));
+  section.append(heading,list);section.addEventListener('toggle',()=>{if(section.isConnected&&!controlQuery.trim()){if(section.open)controlOpenGroups.add(group.id);else controlOpenGroups.delete(group.id);}});
+  groups.append(section);groupViews.push({section,count,items});
+ }
+ function updateStates(){
+  let enabled=0;
+  for(const view of rows.values()){
+   const configured=F.raw(content,view.item.key),shown=F.enabled(content,view.item.key);if(shown)enabled++;
+   view.input.checked=configured;view.input.setAttribute('aria-checked',String(configured));view.state.textContent=configured?words.on:words.off;
+   view.row.dataset.effective=shown?'on':configured?'blocked':'off';
+   const parents=configured&&!shown?blockers(view.item):[];
+   view.dependency.hidden=!parents.length;
+   view.dependency.textContent=parents.length?words.blocked+parents.map(key=>tr(lookup.get(key).label)).join(uiLang==='ur'?'، ':', ')+'. '+words.hint:'';
+  }
+  const siteOn=F.raw(content,'siteEnabled');master.dataset.paused=String(!siteOn);masterNote.textContent=siteOn?words.active:words.paused;
+  effective.textContent=uiLang==='ur'?`اس ترتیب میں ${F.catalog.length} میں سے ${enabled} کنٹرول فعال ہیں۔ تبدیلیاں Publish کرنے پر لاگو ہوں گی۔`:`Selected configuration: ${enabled} of ${F.catalog.length} controls enabled. Publish changes to apply.`;
+ }
+ function filter(){
+  const words=normalize(controlQuery).split(/\s+/).filter(Boolean);let shown=0;
+  for(const view of groupViews){let count=0;for(const item of view.items){const row=rows.get(item.key).row;row.hidden=!words.every(word=>row.dataset.search.includes(word));if(!row.hidden)count++;}
+   shown+=count;view.section.hidden=!count;view.count.textContent=String(count);view.section.open=words.length?count>0:controlOpenGroups.has(view.section.dataset.featureGroup);
+  }
+  clear.hidden=!controlQuery;empty.hidden=shown>0;
+  results.textContent=uiLang==='ur'?`${shown} صفحات اور فیچرز کے کنٹرول${words.length?' ملے':''}`:`${shown} ${words.length?'matching':'page and feature'} ${shown===1?'switch':'switches'}`;
+ }
+ search.addEventListener('input',()=>{controlQuery=search.value;filter();});
+ search.addEventListener('keydown',event=>{if(event.key==='Escape'&&search.value){event.preventDefault();event.stopPropagation();controlQuery='';search.value='';filter();}});
+ updateStates();filter();
 }
 function renderWeeklyHours(){
  const c=card('Weekly office hours / ہر دن کے اوقات');c.append(node('p','Optional: choose Open, Closed or Not set for each day. Turn on the weekly schedule to show it on the Office page. Your existing hours remain saved.'));

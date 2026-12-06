@@ -29,12 +29,12 @@ function rendered(){
 function applyAppearance(content){
  const appearance=content.appearance;
  try{
-  if(!localStorage.getItem('joyia-language')){
+  if(window.JSA_FEATURES?.enabled(content,'languageSwitch')===false||!localStorage.getItem('joyia-language')){
    root.lang=appearance.defaultLanguage;
    root.dir=root.lang==='ur'?'rtl':'ltr';
   }
-  if(!localStorage.getItem('joyia-theme'))root.dataset.theme=appearance.defaultTheme;
- }catch(e){}
+  if(window.JSA_FEATURES?.enabled(content,'themeSwitch')===false||!localStorage.getItem('joyia-theme'))root.dataset.theme=appearance.defaultTheme;
+ }catch(e){root.lang=appearance.defaultLanguage;root.dir=root.lang==='ur'?'rtl':'ltr';root.dataset.theme=appearance.defaultTheme;}
  root.style.setProperty('--gold',appearance.accent);
  root.style.setProperty('--navy',appearance.brandColor);
  root.style.setProperty('--body-font-size',appearance.fontSize+'px');
