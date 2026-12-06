@@ -419,3 +419,8 @@ html[lang=ur] #editor .feature-group > summary { font-family: inherit; font-size
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* Search field mein sirf clear ka icon dikhayein */
+#menu-search-clear > .control-label {
+  display: none;
+}
