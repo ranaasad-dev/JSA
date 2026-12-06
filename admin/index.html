@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>JSA · Admin Studio</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="admin.css?v=20261206-public-palettes">
+  <link rel="stylesheet" href="admin.css?v=20261206-public-site-button">
   <script defer src="../assets/js/supabase-config.js"></script>
   <script defer src="../assets/js/branding.js?v=20261205-online-brand"></script>
   <script defer src="../assets/vendor/supabase.js"></script>
@@ -25,6 +25,10 @@
         <img data-brand-logo width="48" height="48" hidden alt="Joyia Estate Advisor">
         <span>JOYIA ESTATE ADVISOR<small>CONTENT STUDIO · MAIN ADMIN</small></span>
       </a>
+      <a id="admin-public-site" class="admin-public-site" href="../index.html" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18Z"></path></svg>
+        <span data-shell-text="viewWebsite">View website ↗</span>
+      </a>
       <div class="top-actions">
         <button id="admin-menu-toggle" type="button" aria-controls="admin-sidebar" aria-expanded="false" hidden>Menu</button>
         <button id="admin-menu-search" type="button" aria-controls="menu-search" hidden>Search menu</button>
@@ -40,7 +44,6 @@
             <label class="admin-font-label"><span data-shell-text="size">Size</span>
               <select id="admin-size"><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="18">18</option></select>
             </label>
-            <a class="display-link" href="../index.html" target="_blank" rel="noopener" data-shell-text="viewWebsite">View website ↗</a>
             <button id="logout" type="button" hidden>Sign out</button>
           </div>
         </details>

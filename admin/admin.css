@@ -1,3 +1,33 @@
+/* Direct access to the public website from the sticky admin header. */
+.top-main > .identity { flex: 1 1 0; }
+.admin-public-site {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 172px;
+  padding: 10px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  background: var(--navy);
+  color: #fffdf4;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: 0 3px 10px #0001;
+}
+.admin-public-site > span { min-width: 0; }
+.admin-public-site:hover { background: #245d47; }
+@media (max-width:850px) {
+  .admin-public-site { max-width: 140px; padding: 8px 10px; gap: 6px; font-size: 11px; }
+}
+@media (max-width:600px) and (max-height:380px) {
+  body.menu-open .admin-public-site { display: none; }
+}
+
 /* Mobile menu ka close button */
 #admin-menu-close {
   flex: 0 0 44px;
