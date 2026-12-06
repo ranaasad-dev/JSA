@@ -1,3 +1,16 @@
+/* Mobile menu ka close button */
+#admin-menu-close {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+#admin-menu-close > .control-label {
+  display: none;
+}
 /* Joyia Admin Studio — classic emerald and warm ivory. */
 :root {
   --ink: #193b31;
