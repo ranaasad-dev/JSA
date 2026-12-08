@@ -9,12 +9,12 @@ const propertySearchDrafts=new WeakMap();
 let recoveryStore=null,recoveryCandidate=null,recoveryTimer=0,recoveryError=false;
 const propertyEditor=window.JSA_PROPERTY_EDITOR?.create({
  getContent:()=>content,getLanguage:()=>uiLang,changed,onDraftChange:queueRecoverySave,
- showProperties:()=>{active='properties';query='';render();window.JSA_ADMIN_UI?.afterNavigate();},
+ showProperties:()=>editorNavigation('properties','open'),beforeNavigate:beforeNavigation,onViewChange:type=>editorNavigation('properties',type),onBackToList:backToList,onViewClosed:backToList,
  saveDraftNow:saveRecovery,uploadPropertyPhoto,previewUrl,download,message,task,isBusy:()=>busy>0,
  queueRemovedImage:url=>{if(url)replacedImages.add(url);}
 });
-const posterEditor=window.JSA_POSTER_ADMIN?.create({getContent:()=>content,getLanguage:()=>uiLang,changed,onDraftChange:queueRecoverySave,saveDraftNow:saveRecovery,uploadPropertyPhoto,previewUrl,message,task,isBusy:()=>busy>0});
-const categoryEditor=window.JSA_CATEGORY_ADMIN?.create({getContent:()=>content,getLanguage:()=>uiLang,getPropertyDrafts:()=>propertyEditor?.draftContent()||[],changed,onDraftChange:queueRecoverySave,message});
+const posterEditor=window.JSA_POSTER_ADMIN?.create({getContent:()=>content,getLanguage:()=>uiLang,changed,onDraftChange:queueRecoverySave,saveDraftNow:saveRecovery,uploadPropertyPhoto,previewUrl,message,task,isBusy:()=>busy>0,beforeNavigate:beforeNavigation,onViewChange:type=>editorNavigation(active,type),onBackToList:backToList,onViewClosed:backToList});
+const categoryEditor=window.JSA_CATEGORY_ADMIN?.create({getContent:()=>content,getLanguage:()=>uiLang,getPropertyDrafts:()=>propertyEditor?.draftContent()||[],changed,onDraftChange:queueRecoverySave,message,beforeNavigate:beforeNavigation,onViewChange:type=>editorNavigation('categories',type),onBackToList:backToList,onViewClosed:backToList});
 const draftCount=()=> (propertyEditor?.countDrafts()||0)+(posterEditor?.countDrafts()||0)+(categoryEditor?.countDrafts()||0);
 const allDraftMedia=()=>[...(propertyEditor?.draftContent()||[]),...(posterEditor?.draftContent()||[])];
 function restoreEditors(item){propertyEditor?.restore(item.properties);posterEditor?.restore(item.posters);categoryEditor?.restore(item.catalogue);}
@@ -22,13 +22,88 @@ function resetEditors(){propertyEditor?.reset();posterEditor?.reset();categoryEd
 let controlQuery='';
 const controlOpenGroups=new Set(['pages']);
 const sections=[['overview','Overview','جائزہ'],['controls','Website controls','ویب سائٹ کنٹرول'],['properties','Properties & gallery','پراپرٹیز اور گیلری'],['advertisements','Advertisements','اشتہارات'],['profile-gallery','Profile albums','پروفائل البمز'],['media','Image library','تصاویر'],['feedback','Reviews & feedback','رائے اور جائزے'],['analytics','Reports','رپورٹس'],['brand','Brand & owner','برانڈ اور مالک'],['home','Homepage','ہوم پیج'],['services','Services & About','خدمات اور تعارف'],['contact','Contact details','رابطے کی تفصیلات'],['office','Our office','ہمارا دفتر'],['whatsapp-button','WhatsApp button','واٹس ایپ بٹن'],['social','Social media','سوشل میڈیا'],['developer','Developer information','ڈویلپر کی معلومات'],['memorial','Memorial & prayer','یادِ رفتگاں'],['categories','Categories','اقسام'],['navigation','Navigation','مینو'],['appearance','Appearance','تھیم'],['announcement','Announcements','اعلانات'],['seo','SEO & sharing','سرچ اور شیئرنگ'],['inquiries','Private enquiry notes','نجی انکوائری نوٹس'],['labels','Website labels','ویب سائٹ کے الفاظ'],['backup','Backup & restore','بیک اَپ']];
+/* History contains navigation tokens only. Content and private drafts stay in their
+   existing editors; Back never restores an older copy of the website data. */
+const navigationViews=new Map(),sectionViews=new Map();
+let navigationReady=false,navigationOwner='',navigationPosition=0,navigationEntry=null,navigationApplying=false,navigationRebound=false;
+const knownSection=id=>sections.some(section=>section[0]===id);
+function editorView(section=active){if(section==='properties')return propertyEditor?.getView()||{};if(['advertisements','profile-gallery'].includes(section))return posterEditor?.getView()||{};if(section==='categories')return categoryEditor?.getView()||{};return {};}
+function setEditorView(section,view={}){if(section==='properties')propertyEditor?.setView(view);else if(['advertisements','profile-gallery'].includes(section))posterEditor?.setView({...view,kind:section==='advertisements'?'advertisements':'profile'});else if(section==='categories')categoryEditor?.setView(view);}
+function navigationSnapshot(){return {section:active,view:editorView(),query,scroll:window.scrollY,open:[...document.querySelectorAll('#editor details')].map(detail=>detail.open),layer:navigationEntry?.layer||''};}
+function routeView(view){const result={editorKey:typeof view.editorKey==='string'?view.editorKey:''};if(typeof view.step==='string')result.step=view.step;if(typeof view.kind==='string')result.kind=view.kind;return result;}
+function writeNavigation(replace=true,layer=''){
+ if(!replace){navigationPosition++;for(const position of navigationViews.keys())if(position>=navigationPosition)navigationViews.delete(position);}
+ const snapshot=navigationSnapshot();snapshot.layer=layer;
+ navigationEntry={version:1,owner:navigationOwner,position:navigationPosition,section:active,view:routeView(snapshot.view),layer};
+ navigationViews.set(navigationPosition,snapshot);sectionViews.set(active,snapshot);
+ history[replace?'replaceState':'pushState']({...history.state,jsaAdminNavigation:navigationEntry},'',location.pathname+location.search+'#'+active);
+ updateNavigationControls();
+}
+function captureNavigation(rewrite=true){if(!navigationReady||navigationApplying)return;const snapshot=navigationSnapshot();navigationViews.set(navigationPosition,snapshot);sectionViews.set(active,snapshot);if(rewrite)writeNavigation(true,navigationEntry?.layer||'');}
+function canNavigate(){if(!allowed)return false;if(busy){message(uiLang==='ur'?'موجودہ اپ لوڈ یا کام مکمل ہونے دیں۔ آپ کا ایڈیٹر کھلا رہے گا۔':'Wait for the current upload or operation to finish. Your editor will stay open.',true);return false;}if(document.querySelector('[data-private-note-editor][data-dirty="true"]')){message(uiLang==='ur'?'اس حصے سے جانے سے پہلے نجی نوٹ محفوظ کریں یا Cancel دبائیں۔':'Save the private enquiry note or choose Cancel before leaving this section.',true);return false;}return true;}
+function beforeNavigation(){if(!canNavigate())return false;captureNavigation();saveRecovery();return true;}
+function updateNavigationControls(){const back=$('#admin-back'),overview=$('#admin-overview');if(!back||!overview)return;const atRoot=active==='overview'&&!editorView().editorKey&&!navigationEntry?.layer&&navigationPosition===0;back.disabled=!allowed||busy>0||atRoot;overview.disabled=!allowed||busy>0||(active==='overview'&&!navigationEntry?.layer);overview.setAttribute('aria-current',active==='overview'?'page':'false');}
+function initializeNavigation(){
+ let hash='';try{hash=decodeURIComponent(location.hash.slice(1)).split('/')[0];}catch(_){}const previous=history.state?.jsaAdminNavigation,requested=knownSection(hash)?hash:'overview';
+ const reusable=previous?.version===1&&typeof previous.owner==='string'&&Number.isInteger(previous.position)&&previous.position>=0&&knownSection(previous.section)&&previous.section===requested;
+ navigationOwner=reusable?previous.owner:crypto.randomUUID();navigationPosition=reusable?previous.position:0;navigationReady=true;active=reusable?requested:'overview';
+ setEditorView(active,reusable?previous.view:{});navigationEntry=null;writeNavigation(true);
+ if(!reusable&&requested!=='overview'){active=requested;setEditorView(active,{});writeNavigation(false);}
+}
+function restoreNavigationUI(snapshot){requestAnimationFrame(()=>{[...document.querySelectorAll('#editor details')].forEach((detail,index)=>{if(typeof snapshot?.open?.[index]==='boolean')detail.open=snapshot.open[index];});window.scrollTo({top:Number.isFinite(snapshot?.scroll)?snapshot.scroll:0,behavior:'instant'});});}
+function navigateSection(id,{replace=false,view=null}={}){
+ if(!knownSection(id)||!beforeNavigation())return false;
+ const previous=sectionViews.get(id),next=view||{...(previous?.view||{}),editorKey:''},same=active===id&&!editorView().editorKey&&!next.editorKey;
+ if(same&&navigationEntry?.layer){window.JSA_ADMIN_UI?.setLayer('');navigationLayerChanged(null);return true;}
+ const replaceLayer=!!navigationEntry?.layer;active=id;query=previous?.query||'';setEditorView(id,next);
+ writeNavigation(replace||replaceLayer||same);render();window.JSA_ADMIN_UI?.afterNavigate();return true;
+}
+function editorNavigation(section,type='open'){
+ if(!navigationReady||navigationApplying)return;
+ const target=editorView(section),sectionChanged=active!==section;
+ if(sectionChanged){active=section;query=sectionViews.get(section)?.query||'';setEditorView(section,{...target,editorKey:''});writeNavigation(false);setEditorView(section,target);}
+ const sameEditor=navigationEntry?.section===section&&navigationEntry?.view?.editorKey===target.editorKey;
+ const replace=!!navigationEntry?.layer||(type==='open'&&!!navigationEntry?.view?.editorKey)||(sameEditor&&navigationEntry?.view?.step===target.step);
+ writeNavigation(replace);render();if(sectionChanged)window.JSA_ADMIN_UI?.afterNavigate();
+ requestAnimationFrame(()=>document.querySelector('#editor .property-editor-panel,#editor .catalogue-editor')?.scrollIntoView({block:'start',behavior:'instant'}));
+}
+function backToList(){
+ if(!beforeNavigation())return;
+ for(let position=navigationPosition-1;position>=0;position--){const previous=navigationViews.get(position);if(previous?.section===active&&!previous.view.editorKey&&!previous.layer){history.go(position-navigationPosition);return;}if(previous&&previous.section!==active)break;}
+ navigateSection(active,{replace:true,view:{...editorView(),editorKey:''}});
+}
+function adminBack(){
+ if(navigationEntry?.layer){window.JSA_ADMIN_UI?.setLayer('');navigationLayerChanged(null);return;}
+ if(!beforeNavigation())return;
+ if(navigationPosition>0){history.back();return;}
+ if(editorView().editorKey){backToList();return;}
+ if(active!=='overview')navigateSection('overview',{replace:true});
+}
+function navigationLayerChanged(layer){
+ if(!allowed||!navigationReady||navigationApplying)return;
+ if(layer){captureNavigation();writeNavigation(!!navigationEntry?.layer,layer);}
+ else if(navigationEntry?.layer){if(navigationPosition>0)history.back();else writeNavigation(true);}
+}
+window.addEventListener('popstate',event=>{
+ if(!allowed||!navigationReady)return;
+ const target=event.state?.jsaAdminNavigation;
+ if(navigationRebound){navigationRebound=false;window.JSA_ADMIN_UI?.setLayer(navigationEntry?.layer||'');updateNavigationControls();return;}
+ if(!target||target.owner!==navigationOwner||!knownSection(target.section)||!Number.isInteger(target.position)){if(canNavigate()){initializeNavigation();render();window.JSA_ADMIN_UI?.afterNavigate();}return;}
+ const currentView=routeView(editorView()),sameView=target.section===active&&JSON.stringify(target.view)===JSON.stringify(currentView);
+ if(!sameView&&!canNavigate()){const delta=navigationPosition-target.position;if(delta){navigationRebound=true;history.go(delta);}return;}
+ captureNavigation(false);saveRecovery();const snapshot=navigationViews.get(target.position)||{section:target.section,view:target.view,query:'',scroll:0};
+ navigationApplying=true;navigationPosition=target.position;navigationEntry=target;
+ if(!sameView){active=target.section;query=snapshot.query||'';setEditorView(active,snapshot.view);render();window.JSA_ADMIN_UI?.afterNavigate();restoreNavigationUI(snapshot);}
+ window.JSA_ADMIN_UI?.setLayer(target.layer||'');navigationApplying=false;writeNavigation(true,target.layer||'');
+});
 const names={days:'Office days / دفتر کے دن',opening:'Opening time / کھلنے کا وقت',closing:'Closing time / بند ہونے کا وقت',showClock:'Show Pakistan clock / پاکستان کا وقت دکھائیں',category:'Category / قسم',status:'Status / حیثیت',services:'Services / خدمات',sizes:'Plot sizes / پلاٹ سائز',steps:'Enquiry steps / رابطے کے مراحل',faq:'Questions & answers / سوال جواب',brand:'Business name / کاروبار کا نام',owner:'Owner name / مالک',headline:'Main headline / مرکزی عنوان',intro:'Introduction / تعارف',slogan:'Slogan / نعرہ',ownerBio:'Owner biography / مالک کا تعارف',logo:'Business logo / لوگو',portrait:'Owner picture / مالک کی تصویر',heroImage:'Homepage banner / ہوم بینر',poster:'Business poster / پوسٹر',about:'About us / ہمارے بارے میں',installment:'Instalment heading / قسطوں کا عنوان',installmentNote:'Instalment information / قسطوں کی معلومات',officeHours:'Office hours / دفتر کے اوقات',address:'Office address / پتہ',phone:'Display phone / فون نمبر',call:'Call link (tel:+923...)',whatsapp:'WhatsApp link (https://wa.me/923...)',directions:'Google Maps link',email:'Email',tiktok:'TikTok link',caption:'Title / عنوان',alt:'Image description / تصویر کی وضاحت',size:'Size / رقبہ',area:'Location / علاقہ',demand:'Confirmed demand / تصدیق شدہ قیمت',type:'Property type / پراپرٹی کی قسم',id:'Reference / حوالہ نمبر',updated:'Last updated / آخری اپ ڈیٹ',title:'Title / عنوان',text:'Description / تفصیل',name:'Name / نام',url:'Link / لنک',visible:'Show in menu / مینو میں دکھائیں',shape:'Button shape / شکل',position:'Position / جگہ',color:'Button colour / رنگ',profileDetails:'Profile details / پروفائل تفصیلات',menuLayout:'Menu layout / مینو انداز',value:'Detail / تفصیل',platform:'Platform / پلیٹ فارم',fontSize:'Website font size / فونٹ سائز',headingStyle:'Heading style / سرخی کا انداز',palette:'Theme preset / تھیم',headline:'Headline / سرخی',speed:'Scroll duration seconds / دورانیہ (سیکنڈ)',enabled:'Show announcement / اعلان دکھائیں',brandColor:'Brand colour / برانڈ رنگ',font:'English font / انگریزی فونٹ',role:'Role / عہدہ',education:'Education / تعلیم',defaultTheme:'Default theme / ابتدائی تھیم',defaultLanguage:'Default language / ابتدائی زبان',accent:'Accent colour / رنگ',description:'Description / تفصیل',shareImage:'Social sharing picture',image:'Picture / تصویر',icon:'Icon / آئیکن',src:'File link / فائل لنک'};
 function node(tag,text='',cls=''){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function button(label,fn,cls=''){const b=node('button',label,cls);b.type='button';b.onclick=fn;return b}
 function message(t,error=false){const e=$('#message');e.textContent=t;e.className=error?'error':'';e.hidden=false;clearTimeout(message.timer);if(error){const close=button('×',()=>e.hidden=true);close.setAttribute('aria-label','Dismiss message / پیغام بند کریں');e.append(close)}else message.timer=setTimeout(()=>e.hidden=true,6500)}
-function changed(){dirty=true;$('#change-state').dataset.state='dirty';$('#change-state').textContent='Unpublished changes / تبدیلیاں ابھی شائع نہیں ہوئیں';queueRecoverySave();}
-function markClean(){dirty=false;$('#change-state').dataset.state='saved';$('#change-state').textContent='All changes saved / تبدیلیاں محفوظ ہیں';$('#save-state').textContent=stamp?'Saved: '+new Date(stamp).toLocaleString():'Not published yet';}
-function progress(delta){busy+=delta;$('#publish').disabled=busy>0;$('#reload').disabled=busy>0;document.querySelectorAll('[data-apply-draft]').forEach(button=>button.disabled=busy>0);}
+function refreshChangeLabel(){$('#change-state').textContent=dirty?(uiLang==='ur'?'تبدیلیاں ابھی شائع نہیں ہوئیں':'Unpublished changes'):(uiLang==='ur'?'تبدیلیاں محفوظ ہیں':'All changes saved');}
+function changed(){dirty=true;$('#change-state').dataset.state='dirty';refreshChangeLabel();queueRecoverySave();}
+function markClean(){dirty=false;$('#change-state').dataset.state='saved';refreshChangeLabel();$('#save-state').textContent=stamp?'Saved: '+new Date(stamp).toLocaleString():'Not published yet';}
+function progress(delta){busy+=delta;$('#publish').disabled=busy>0;$('#reload').disabled=busy>0;document.querySelectorAll('[data-apply-draft]').forEach(button=>button.disabled=busy>0);updateNavigationControls();}
 async function task(fn){progress(1);try{return await fn()}catch(e){message(e.message||'Please try again.',true)}finally{progress(-1)}}
 function requireAdmin(){if(!allowed)throw Error('Please sign in as Main Admin.');}
 function previewUrl(url){return /^https?:/.test(url)?url:'../'+url;}
@@ -47,7 +122,7 @@ function showRecovery(){
  box.append(node('p',stale?(uiLang==='ur'?'مسودے کے بعد ویب سائٹ اپ ڈیٹ ہوئی ہے۔ پرانی ویب سائٹ سیٹنگز خود بحال نہیں ہوں گی۔ مسودہ ڈاؤن لوڈ کریں یا صرف انفرادی مسودے واپس لائیں۔':'The website changed after this draft. Old website settings will not replace the newer version. Download the draft or recover only its individual listing and poster drafts.'):(uiLang==='ur'?'بحال کرنے سے پہلے محفوظ وقت دیکھیں۔ یہ مسودہ ابھی پبلک نہیں ہے۔':'Review the saved time before restoring. This draft is not public.')));
  box.append(node('small',new Date(item.savedAt).toLocaleString()));const actions=node('div','','actions');
  if(!stale)actions.append(button(uiLang==='ur'?'مسودہ بحال کریں':'Restore draft',()=>{try{content=M.normalize(clone(item.content));restoreEditors(item);replacedImages.clear();for(const url of item.replacedImages||[])if(typeof url==='string')replacedImages.add(url);dirty=!!item.dirty;recoveryCandidate=null;if(dirty)changed();else markClean();render();showRecovery();saveRecovery();message('Draft restored. Review before publishing. / مسودہ بحال ہے؛ شائع کرنے سے پہلے جائزہ لیں۔')}catch(error){message(error.message,true)}},'primary'));
- else if(item.properties?.drafts?.length||item.posters?.drafts?.length||item.catalogue)actions.append(button(uiLang==='ur'?'صرف انفرادی مسودے بحال کریں':'Recover individual drafts only',()=>{restoreEditors(item);content.propertySettings.nextReference=Math.max(content.propertySettings.nextReference||1,item.content.propertySettings?.nextReference||1);recoveryCandidate=null;changed();active='properties';render();showRecovery();saveRecovery();},'primary'));
+ else if(item.properties?.drafts?.length||item.posters?.drafts?.length||item.catalogue)actions.append(button(uiLang==='ur'?'صرف انفرادی مسودے بحال کریں':'Recover individual drafts only',()=>{restoreEditors(item);content.propertySettings.nextReference=Math.max(content.propertySettings.nextReference||1,item.content.propertySettings?.nextReference||1);recoveryCandidate=null;changed();navigateSection('properties',{view:propertyEditor?.getView()||{}});showRecovery();saveRecovery();},'primary'));
  actions.append(button(uiLang==='ur'?'مسودہ ڈاؤن لوڈ کریں':'Download draft',()=>download('JSA-local-draft-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(item,null,2))));
  actions.append(button(uiLang==='ur'?'اس محفوظ مسودے کو ہٹائیں':'Discard saved recovery',()=>{if(!confirm('Discard this saved recovery? Current published content is kept. / محفوظ مسودہ ہٹا دیں؟ شائع شدہ مواد برقرار رہے گا۔'))return;recoveryCandidate=null;try{recoveryStore.clear()}catch(error){message(error.message,true)}showRecovery();saveRecovery();}));box.append(actions);updateDraftStatus();
 }
@@ -74,15 +149,15 @@ function renderArray(parent,obj,key,path=[]){const list=obj[key],wrap=node('div'
 function card(title){const c=node('div','','card');if(title)c.append(node('h2',title));$('#editor').append(c);return c;}
 function fieldsCard(title,keys,obj=content,path=[]){const c=card(title);keys.forEach(k=>field(c,obj,k,path));return c;}
 function renderNav(){
- if(window.JSA_ADMIN_UI){window.JSA_ADMIN_UI.renderNav(sections,uiLang,active,id=>{active=id;query='';render();window.JSA_ADMIN_UI.afterNavigate();});return;}
- const nav=$('#sections');nav.replaceChildren();for(const [id,en,ur]of sections)nav.append(button(uiLang==='en'?en:ur,()=>{active=id;query='';render()},active===id?'active':''));$('#admin-language').textContent=uiLang==='en'?'اردو':'English';
+ if(window.JSA_ADMIN_UI){window.JSA_ADMIN_UI.renderNav(sections,uiLang,active,id=>navigateSection(id));return;}
+ const nav=$('#sections');nav.replaceChildren();for(const [id,en,ur]of sections)nav.append(button(uiLang==='en'?en:ur,()=>navigateSection(id),active===id?'active':''));$('#admin-language').textContent=uiLang==='en'?'اردو':'English';
 }
 function render(){propertyEditor?.disposeView();renderNav();$('#section-title').textContent=sections.find(s=>s[0]===active)[uiLang==='en'?1:2];const ed=$('#editor');ed.replaceChildren();
  if(active==='overview'){
   const stats=node('div','','stats');for(const [count,label]of [[content.gallery.length,'Properties / پراپرٹیز'],[content.gallery.filter(p=>p.status==='available').length,'Available / دستیاب'],[content.gallery.filter(p=>p.status==='sold').length,'Sold / فروخت شدہ']]){const s=node('div','','stat');s.append(node('span',label),node('strong',String(count)));stats.append(s)}ed.append(stats);
   const c=card('Your next update');c.append(node('p','Properties & gallery mein Add property dabayein, pictures upload karein aur Publish changes se website par dikhayein. Text ke English aur Urdu fields alag hain.'));c.append(button('+ Add your first / next property',addProperty,'primary'));
-  const visibility=card('Website controls / ویب سائٹ کنٹرول');visibility.append(node('p','Choose which pages and features visitors can use. Switches keep your existing content; Publish changes applies your choices. / صفحات اور فیچرز کو اپنی مرضی سے آن یا آف کریں، پھر Publish changes دبائیں۔'),button('Manage page & feature switches / کنٹرول کھولیں',()=>{active='controls';render();window.JSA_ADMIN_UI?.afterNavigate();}));
-  const h=card(uiLang==='ur'?'رائے اور کارکردگی':'Feedback & performance');h.append(button(uiLang==='ur'?'رپورٹس دیکھیں':'View reports',()=>{active='analytics';render();window.JSA_ADMIN_UI?.afterNavigate();}),button(uiLang==='ur'?'رائے کا جائزہ لیں':'Review visitor feedback',()=>{active='feedback';render();window.JSA_ADMIN_UI?.afterNavigate();}));
+  const visibility=card('Website controls / ویب سائٹ کنٹرول');visibility.append(node('p','Choose which pages and features visitors can use. Switches keep your existing content; Publish changes applies your choices. / صفحات اور فیچرز کو اپنی مرضی سے آن یا آف کریں، پھر Publish changes دبائیں۔'),button('Manage page & feature switches / کنٹرول کھولیں',()=>navigateSection('controls')));
+  const h=card(uiLang==='ur'?'رائے اور کارکردگی':'Feedback & performance');h.append(button(uiLang==='ur'?'رپورٹس دیکھیں':'View reports',()=>navigateSection('analytics')),button(uiLang==='ur'?'رائے کا جائزہ لیں':'Review visitor feedback',()=>navigateSection('feedback')));
   const note=node('div','Property drafts stay private on this device. Apply a completed property, then Publish changes to update your website.','help');ed.append(note);
  }else if(active==='controls')renderWebsiteControls();
  else if(active==='properties')renderProperties();
@@ -110,7 +185,7 @@ function render(){propertyEditor?.disposeView();renderNav();$('#section-title').
  else if(active==='labels'){
   const search=node('input','','search');search.placeholder='Search label / عنوان تلاش کریں';search.value=query;search.oninput=()=>{query=search.value;renderLabels()};const bar=node('div','','sticky-search');bar.append(search);ed.append(bar,node('div','','label-fields'));renderLabels();
  }else if(active==='inquiries')renderInquiries();else if(active==='backup')renderBackup();
- window.JSA_ADMIN_UI?.afterRender();updateDraftStatus();
+ ed.dataset.editorActive=editorView().editorKey?'true':'false';window.JSA_ADMIN_UI?.afterRender();updateDraftStatus();updateNavigationControls();refreshChangeLabel();
 }
 function renderAppearance(){
  const T=window.JSA_THEME,ed=$('#editor'),appearance=content.appearance;
@@ -354,7 +429,7 @@ function renderBackup(){
 
  const reset=card('Reset options / ری سیٹ');
  reset.append(node('p','Changes are prepared in the editor first. Review them, download a backup, and publish only when ready. Firebase counters and uploaded images are not reset.'));
- reset.append(button('1. Review unused images',()=>{active='media';render()}));
+ reset.append(button('1. Review unused images',()=>navigateSection('media')));
  reset.append(button('2. Reset gallery',()=>{if(!content.gallery.length){message('Gallery is already empty.');return}if(!confirm('Gallery reset will remove '+content.gallery.length+' property listing(s) from the editor. No image files will be deleted. Download backup first if needed. Continue?'))return;if(prompt('Type GALLERY to confirm:')!=='GALLERY'){message('Gallery reset cancelled.');return}content.gallery=[];replacedImages.clear();changed();message('Gallery reset prepared. Review Properties & gallery, then Publish changes.');render()},'danger'));
  reset.append(node('p','3. Website reset: choose your saved content backup below. Current memorial and developer content will be kept. This does not restore deleted images.'));
  const restore=node('input');restore.type='file';restore.accept='.json,application/json';restore.setAttribute('aria-label','Choose backup for website reset');reset.append(restore,button('3. Prepare website reset',()=>task(async()=>{if(!restore.files[0])throw Error('First choose a JSA content backup JSON file.');const raw=JSON.parse(await restore.files[0].text());const next=M.validate(M.normalize(raw.content||raw));next.remembrance=clone(content.remembrance);next.memorial=clone(content.memorial);next.developer=clone(content.developer);M.validate(next);if(!confirm('Restore website content from selected backup? Gallery, text and settings can change. Current memorial and developer settings stay. No images, Firebase counters or private notes will be deleted. Download a current backup first.'))return;if(prompt('Type RESET to confirm:')!=='RESET'){message('Website reset cancelled.');return}content=next;replacedImages.clear();changed();render();message('Website reset prepared. Review and Publish changes to apply.')}),'danger'));
@@ -365,15 +440,15 @@ function renderBackup(){
 }
 async function renderInquiries(){const c=card('Private enquiry notes');c.append(node('p','Manually record enquiries received by phone or WhatsApp. This does not read your messages or calls. Notes save separately from public content.'));let notes=[];const list=node('div');c.append(list);const add=button('+ Add enquiry note',()=>editNote());c.insertBefore(add,list);await task(async()=>{requireAdmin();const {data,error}=await client.from('jsa_inquiries').select('*').order('created_at',{ascending:false}).limit(200);if(error){throw Error('Private notes are not set up yet. Run ADMIN-SETUP.sql from the download in Supabase SQL Editor. '+error.message)}notes=data;draw()});
  function draw(){list.replaceChildren();if(!notes.length)list.append(node('p','No enquiry notes yet.'));for(const row of notes){const box=node('div','','collection-item');box.append(node('strong',row.name||'Enquiry'),node('p',[row.phone,row.reference,row.status].filter(Boolean).join(' · ')),node('p',row.notes||''),button('Edit',()=>editNote(row)),button('Delete',()=>task(async()=>{if(!confirm('Delete this private enquiry note?'))return;const {error}=await client.from('jsa_inquiries').delete().eq('id',row.id);if(error)throw error;notes=notes.filter(x=>x.id!==row.id);draw()}),'danger'));list.append(box)}if(notes.length===200)list.append(node('p','Showing the latest 200 notes. Export retrieves all notes.'));list.append(button('Export all private notes',()=>task(async()=>{const out=[];for(let start=0;;start+=500){const {data,error}=await client.from('jsa_inquiries').select('*').order('created_at').range(start,start+499);if(error)throw error;out.push(...data);if(data.length<500)break;}download('JSA-private-inquiries.json',JSON.stringify(out,null,2))})));}
- function editNote(row){const edit=node('div','','collection-item');const value=row?clone(row):{name:'',phone:'',reference:'',status:'new',notes:''};const inputs={};for(const k of ['name','phone','reference','status','notes']){const label=node('label',k),i=node(k==='notes'?'textarea':k==='status'?'select':'input');if(k==='status')for(const v of ['new','contacted','closed']){const o=node('option',v);o.value=v;i.append(o)}i.value=value[k]||'';inputs[k]=i;label.append(i);edit.append(label)}const save=button('Save private note',()=>task(async()=>{save.disabled=true;try{const data=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]));if(!data.name.trim())throw Error('Enter a customer name.');const result=row?await client.from('jsa_inquiries').update(data).eq('id',row.id).select().single():await client.from('jsa_inquiries').insert(data).select().single();if(result.error)throw result.error;if(row)notes=notes.map(n=>n.id===row.id?result.data:n);else notes.unshift(result.data);edit.remove();draw();message('Private note saved.')}finally{save.disabled=false}}),'primary');edit.append(save,button('Cancel',()=>edit.remove()));c.insertBefore(edit,list);inputs.name.focus();}
+ function editNote(row){const edit=node('div','','collection-item');edit.dataset.privateNoteEditor='true';edit.dataset.dirty='false';const value=row?clone(row):{name:'',phone:'',reference:'',status:'new',notes:''};const inputs={};for(const k of ['name','phone','reference','status','notes']){const label=node('label',k),i=node(k==='notes'?'textarea':k==='status'?'select':'input');if(k==='status')for(const v of ['new','contacted','closed']){const o=node('option',v);o.value=v;i.append(o)}i.value=value[k]||'';i.oninput=()=>{edit.dataset.dirty='true';};inputs[k]=i;label.append(i);edit.append(label)}const save=button('Save private note',()=>task(async()=>{save.disabled=true;try{const data=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]));if(!data.name.trim())throw Error('Enter a customer name.');const result=row?await client.from('jsa_inquiries').update(data).eq('id',row.id).select().single():await client.from('jsa_inquiries').insert(data).select().single();if(result.error)throw result.error;if(row)notes=notes.map(n=>n.id===row.id?result.data:n);else notes.unshift(result.data);edit.remove();draw();message('Private note saved.')}finally{save.disabled=false}}),'primary');edit.append(save,button('Cancel',()=>edit.remove()));c.insertBefore(edit,list);inputs.name.focus();}
 }
 async function loadContent(){
  requireAdmin();const {data,error}=await client.from('jsa_content').select('content,updated_at').eq('id','website').maybeSingle();if(error)throw error;
  content=data?M.validate(M.normalize(data.content)):M.normalize(window.SITE_CONTENT);stamp=data?.updated_at||null;resetEditors();replacedImages.clear();if(data)window.JSA_BRANDING?.applyPublished(data.content);markClean();
  recoveryCandidate=null;try{const previous=recoveryStore?.read();if(previous&&(previous.dirty||previous.properties?.drafts?.length||previous.posters?.drafts?.length||previous.catalogue))recoveryCandidate=previous;}catch(error){recoveryError=true;message(error.message,true)}
- render();showRecovery();updateDraftStatus();
+ if(!navigationReady)initializeNavigation();else writeNavigation(true);render();showRecovery();updateDraftStatus();
 }
-function showPublishError(error){const box=$('#publish-errors');box.replaceChildren();box.hidden=false;box.setAttribute('role','alert');box.append(node('strong',uiLang==='ur'?'شائع نہیں ہو سکا':'Changes were not published'),node('p',error.message));const target=/office/i.test(error.message)?'office':/appearance|font|colour|color/i.test(error.message)?'appearance':/property|photo|JEA-/i.test(error.message)?'properties':'';if(target)box.append(button(uiLang==='ur'?'متعلقہ حصہ کھولیں':'Open the affected section',()=>{active=target;render();window.JSA_ADMIN_UI?.afterNavigate();}));box.append(button(uiLang==='ur'?'بند کریں':'Dismiss',()=>box.hidden=true));box.focus();box.scrollIntoView?.({block:'nearest'});}
+function showPublishError(error){const box=$('#publish-errors');box.replaceChildren();box.hidden=false;box.setAttribute('role','alert');box.append(node('strong',uiLang==='ur'?'شائع نہیں ہو سکا':'Changes were not published'),node('p',error.message));const target=/office/i.test(error.message)?'office':/appearance|font|colour|color/i.test(error.message)?'appearance':/property|photo|JEA-/i.test(error.message)?'properties':'';if(target)box.append(button(uiLang==='ur'?'متعلقہ حصہ کھولیں':'Open the affected section',()=>navigateSection(target)));box.append(button(uiLang==='ur'?'بند کریں':'Dismiss',()=>box.hidden=true));box.focus();box.scrollIntoView?.({block:'nearest'});}
 async function publish(){
  requireAdmin();$('#publish-errors').hidden=true;
  try{M.validate(content);}catch(error){showPublishError(error);return;}
@@ -384,11 +459,18 @@ async function publish(){
  if(JSON.stringify(content)===JSON.stringify(payload.content)){markClean();message('Published. '+cleaning.deleted+' replaced image(s) removed; '+(cleaning.kept+cleaning.failed)+' kept or pending. Local drafts are not published. / تبدیلیاں شائع ہیں؛ مقامی پراپرٹی مسودے پبلک نہیں ہوئے۔');}else{changed();message('The submitted version is published. Your newer changes are still unpublished.');}
  saveRecovery();
 }
-async function enter(){const {data,error}=await client.auth.getUser();if(error)throw error;if(data.user?.id!==cfg.adminId){await client.auth.signOut();throw Error('This account is not the Main Admin.');}allowed=true;try{recoveryStore=window.JSA_DRAFT_STORE?.create({storage:localStorage,scope:cfg.url,userId:data.user.id});}catch(error){recoveryError=true;message('Local draft storage is unavailable. Download backups before leaving.',true)}$('#login-panel').hidden=true;$('#workspace').hidden=false;$('#logout').hidden=false;window.JSA_ADMIN_UI?.setAuthenticated(true);await loadContent();}
-function locked(){saveRecovery();allowed=false;content=M.normalize(window.SITE_CONTENT);stamp=null;dirty=false;replacedImages.clear();resetEditors();recoveryCandidate=null;recoveryStore=null;clearTimeout(recoveryTimer);$('#editor').replaceChildren();$('#workspace').hidden=true;$('#logout').hidden=true;$('#login-panel').hidden=false;window.JSA_ADMIN_UI?.setAuthenticated(false);window.JSA_BRANDING?.refresh();}
+let loadingTimer=0;
+function setAdminLoading(show,workspace=false){const panel=$('#admin-loading');if(!panel)return;clearTimeout(loadingTimer);panel.hidden=!show;panel.setAttribute('aria-busy',String(show));$('#admin-loading-slow').hidden=true;if(show){$('#login-panel').hidden=true;$('#workspace').hidden=true;const heading=panel.querySelector('h1');heading.dataset.shellText=workspace?'loadingWorkspace':'checkingSession';heading.textContent=uiLang==='ur'?(workspace?'آپ کا ورک اسپیس لوڈ ہو رہا ہے…':'ایڈمن سیشن چیک ہو رہا ہے…'):(workspace?'Loading your workspace…':'Checking your admin session…');loadingTimer=setTimeout(()=>{$('#admin-loading-slow').hidden=false;},8000);}else window.JSA_ADMIN_STARTUP?.complete();}
+async function enter(){
+ setAdminLoading(true,true);
+ try{const {data,error}=await client.auth.getUser();if(error)throw error;if(data.user?.id!==cfg.adminId){await client.auth.signOut();throw Error('This account is not the Main Admin.');}allowed=true;try{recoveryStore=window.JSA_DRAFT_STORE?.create({storage:localStorage,scope:cfg.url,userId:data.user.id});}catch(error){recoveryError=true;message('Local draft storage is unavailable. Download backups before leaving.',true)}await loadContent();setAdminLoading(false);$('#login-panel').hidden=true;$('#workspace').hidden=false;$('#logout').hidden=false;$('#admin-home-link').href='#overview';window.JSA_ADMIN_UI?.setAuthenticated(true);updateNavigationControls();}
+ catch(error){allowed=false;setAdminLoading(false);$('#workspace').hidden=true;$('#login-panel').hidden=false;$('#logout').hidden=true;window.JSA_ADMIN_UI?.setAuthenticated(false);throw error;}
+}
+function locked(){saveRecovery();allowed=false;navigationReady=false;navigationEntry=null;navigationViews.clear();sectionViews.clear();content=M.normalize(window.SITE_CONTENT);stamp=null;dirty=false;replacedImages.clear();resetEditors();recoveryCandidate=null;recoveryStore=null;clearTimeout(recoveryTimer);$('#editor').replaceChildren();$('#workspace').hidden=true;$('#logout').hidden=true;setAdminLoading(false);$('#login-panel').hidden=false;$('#admin-home-link').href='../index.html';window.JSA_ADMIN_UI?.setAuthenticated(false);window.JSA_BRANDING?.refresh();}
 $('#login-form').onsubmit=e=>{e.preventDefault();task(async()=>{if(!client)throw Error('Admin files did not load. Refresh or check the SDK file.');$('#login-button').disabled=true;try{const {error}=await client.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#password').value});$('#password').value='';if(error)throw error;await enter();}finally{$('#login-button').disabled=false}})};
-$('#logout').onclick=()=>task(async()=>{if((dirty||draftCount())&&!confirm('Sign out? Unpublished edits stay in local recovery on this device. / سائن آؤٹ کریں؟ غیر شائع شدہ کام اسی ڈیوائس پر مسودے میں رہے گا۔'))return;saveRecovery();const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;locked()});
-$('#publish').onclick=()=>task(publish);$('#export').onclick=saveBackup;$('#reload').onclick=()=>{if(!dirty||confirm('Reload published content? Your current edits can be recovered from the local draft. / شائع شدہ مواد دوبارہ لوڈ کریں؟ موجودہ تبدیلیاں مقامی مسودے سے بحال ہو سکتی ہیں۔')){saveRecovery();task(loadContent)}};
+$('#logout').onclick=()=>{if(!canNavigate())return;task(async()=>{if((dirty||draftCount())&&!confirm('Sign out? Unpublished edits stay in local recovery on this device. / سائن آؤٹ کریں؟ غیر شائع شدہ کام اسی ڈیوائس پر مسودے میں رہے گا۔'))return;saveRecovery();const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;locked()});};
+$('#publish').onclick=()=>task(publish);$('#export').onclick=saveBackup;$('#reload').onclick=()=>{if(!canNavigate())return;if(!dirty||confirm('Reload published content? Your current edits can be recovered from the local draft. / شائع شدہ مواد دوبارہ لوڈ کریں؟ موجودہ تبدیلیاں مقامی مسودے سے بحال ہو سکتی ہیں۔')){saveRecovery();task(loadContent)}};
+$('#admin-back').onclick=adminBack;$('#admin-overview').onclick=()=>navigateSection('overview');$('#admin-home-link').onclick=event=>{if(allowed){event.preventDefault();navigateSection('overview');}};$('#admin-loading-retry').onclick=()=>location.reload();window.JSA_ADMIN_UI?.onLayerChange(navigationLayerChanged);
 const adminFont=$('#admin-font'),adminSize=$('#admin-size');
 function applyAdminFont(){document.documentElement.dataset.adminFont=adminFont.value;document.documentElement.style.setProperty('--admin-font-size',adminSize.value+'px');try{localStorage.setItem('jsa-admin-font',adminFont.value);localStorage.setItem('jsa-admin-size',adminSize.value)}catch(e){}}
 try{adminFont.value=localStorage.getItem('jsa-admin-font')||'modern';adminSize.value=localStorage.getItem('jsa-admin-size')||'15'}catch(e){}if(!adminFont.value)adminFont.value='modern';if(!adminSize.value)adminSize.value='15';adminFont.onchange=applyAdminFont;adminSize.onchange=applyAdminFont;applyAdminFont();
@@ -396,8 +478,9 @@ const themeButton=$('#admin-theme');
 function applyAdminTheme(mode){document.documentElement.dataset.adminTheme=mode;if(window.JSA_ADMIN_UI)window.JSA_ADMIN_UI.updateTheme(mode,uiLang);else themeButton.textContent=mode==='dark'?'Light mode':'Dark mode';themeButton.setAttribute('aria-pressed',String(mode==='dark'));}
 try{applyAdminTheme(localStorage.getItem('jsa-admin-theme')||'light')}catch(e){applyAdminTheme('light')}
 themeButton.onclick=()=>{const mode=document.documentElement.dataset.adminTheme==='dark'?'light':'dark';applyAdminTheme(mode);try{localStorage.setItem('jsa-admin-theme',mode)}catch(e){}};
-$('#admin-language').onclick=()=>{uiLang=uiLang==='en'?'ur':'en';document.documentElement.lang=uiLang;document.documentElement.dir=uiLang==='ur'?'rtl':'ltr';if(allowed)render();else if(window.JSA_ADMIN_UI)window.JSA_ADMIN_UI.syncLanguage(uiLang);else $('#admin-language').textContent=uiLang==='en'?'اردو':'English'};
-window.addEventListener('beforeunload',e=>{saveRecovery();if(dirty||busy||recoveryError){e.preventDefault();e.returnValue=''}});
+$('#admin-language').onclick=()=>{if(allowed&&!canNavigate())return;uiLang=uiLang==='en'?'ur':'en';document.documentElement.lang=uiLang;document.documentElement.dir=uiLang==='ur'?'rtl':'ltr';if(allowed)render();else if(window.JSA_ADMIN_UI)window.JSA_ADMIN_UI.syncLanguage(uiLang);else $('#admin-language').textContent=uiLang==='en'?'اردو':'English'};
+window.addEventListener('beforeunload',e=>{saveRecovery();if(dirty||(busy&&navigationReady)||recoveryError||document.querySelector('[data-private-note-editor][data-dirty="true"]')){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveRecovery();});
-try{if(!window.supabase)throw Error('SDK file missing: assets/vendor/supabase.js');client=window.supabase.createClient(cfg.url,cfg.key,{auth:{storage:window.sessionStorage,storageKey:'jsa-admin-session',detectSessionInUrl:false}});client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')locked()});client.auth.getSession().then(({data})=>{if(data.session)task(enter)}).catch(e=>message(e.message,true));}catch(e){message(e.message,true)}
+setAdminLoading(true);
+try{if(!window.supabase)throw Error('SDK file missing: assets/vendor/supabase.js');client=window.supabase.createClient(cfg.url,cfg.key,{auth:{storage:window.sessionStorage,storageKey:'jsa-admin-session',detectSessionInUrl:false}});client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')locked()});client.auth.getSession().then(({data,error})=>{if(error)throw error;if(data.session)return task(enter);setAdminLoading(false);$('#login-panel').hidden=false;}).catch(e=>{setAdminLoading(false);$('#login-panel').hidden=false;message(e.message,true);});}catch(e){setAdminLoading(false);$('#login-panel').hidden=false;message(e.message,true)}
 })();

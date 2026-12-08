@@ -1,0 +1,11 @@
+/* Back stays in the existing sticky header and each dialog's own sticky bar. */
+.public-back{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:70px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:13px;font-weight:600;line-height:1.5;white-space:nowrap;cursor:pointer}
+.public-back svg{width:20px;height:20px;flex:none}
+.public-back:disabled{cursor:wait;opacity:.65}
+html[dir=rtl] .public-back svg{transform:rotate(180deg)}
+.public-back[hidden]{display:none!important}
+.has-public-back>.public-back{flex:none;margin:0}
+.has-public-back>h2,.has-public-back>span{flex:1;min-width:0}
+.public-dialog-navigation{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;margin-bottom:12px;background:var(--card);color:var(--text)}
+.public-dialog-navigation #memorial-close,.public-dialog-navigation #owner-close{position:static;margin:0}
+@media(max-width:700px){header .controls .public-back{min-width:66px;min-height:42px;padding:5px 8px;font-size:12px}.public-dialog-back{min-width:64px;padding:6px 8px;font-size:12px}.has-public-back{gap:8px}.has-public-back>h2{font-size:17px}.has-public-back>span{font-size:12px}html[lang=ur] .public-back{line-height:2}}

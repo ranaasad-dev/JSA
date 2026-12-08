@@ -1,17 +1,33 @@
-/* This small first stylesheet prevents an old/part-filled page from flashing. */
+/* Inlined in all six public heads: loading must paint before external resources. */
+html[data-content-state="loading"],html[data-content-state="error"]{overflow-x:hidden!important}
 html[data-content-state="loading"] body>:not(#site-content-state):not(script):not(noscript),
-html[data-content-state="error"] body>:not(#site-content-state):not(script):not(noscript){display:none!important}
+html[data-content-state="error"] body>:not(#site-content-state):not(script):not(noscript){visibility:hidden!important;pointer-events:none!important;overflow:hidden!important}
+html[data-content-state="loading"] dialog::backdrop,html[data-content-state="error"] dialog::backdrop{background:transparent!important}
 #site-content-state[hidden],#site-content-state [hidden]{display:none!important}
-#site-content-state{min-height:82vh;min-height:82svh;display:grid;place-items:center;padding:24px;font-family:system-ui,"Segoe UI",Tahoma,sans-serif}
-.site-state-card{width:min(100%,430px);text-align:center;padding:36px 24px;border:1px solid var(--line,#d7e0dc);border-radius:18px;background:var(--card,#fff);color:var(--text,#163a2d);box-shadow:0 12px 40px #061e1710}
-.site-state-mark{width:44px;height:44px;margin:0 auto 20px;border:4px solid #c9b77c44;border-top-color:var(--gold,#b89440);border-radius:50%;animation:site-state-spin .9s linear infinite}
-html[data-content-state="error"] .site-state-mark{animation:none;border-color:var(--line,#d7e0dc)}
-.site-state-card p{margin:8px 0;font-size:16px;line-height:1.8}
-.site-state-card p[lang="ur"]{font-family:"Segoe UI",Tahoma,sans-serif}
-.site-state-retry{margin-top:18px;min-height:46px;padding:10px 20px;border:1px solid var(--gold,#b89440);border-radius:10px;background:var(--navy,#064e3b);color:var(--on-brand,#fff);font:inherit;font-weight:700;cursor:pointer}
-.site-state-retry:focus-visible{outline:3px solid var(--gold,#b89440);outline-offset:4px}
+#site-content-state{--load-bg:#f3f5ef;--load-card:#fffef9;--load-text:#163b2e;--load-muted:#52655b;--load-line:#d9e2d7;--load-soft:#e5ece2;--load-accent:#ad8c44;position:fixed;inset:0;z-index:2147483000;box-sizing:border-box;overflow:auto;display:grid;place-items:center;padding:24px 18px;background:var(--load-bg);color:var(--load-text);font:16px/1.55 system-ui,"Segoe UI",Tahoma,sans-serif;color-scheme:light}
+html[data-theme="dark"] #site-content-state{--load-bg:#10261e;--load-card:#173329;--load-text:#f5f3e9;--load-muted:#c2d1c5;--load-line:#375146;--load-soft:#244437;--load-accent:#d4bc7c;color-scheme:dark}
+#site-content-state *{box-sizing:border-box}
+#site-content-state .site-state-shell{width:min(100%,570px);margin:auto}
+#site-content-state .site-state-card{padding:28px 24px;background:var(--load-card);border:1px solid var(--load-line);border-radius:20px;box-shadow:0 12px 40px #071c1410;text-align:center}
+#site-content-state .site-state-mark{width:58px;height:58px;display:grid;place-items:center;margin:0 auto 18px;border:1px solid var(--load-accent);border-radius:18px;color:var(--load-accent);background:var(--load-soft)}
+#site-content-state .site-state-mark svg{width:32px;height:32px;display:block}
+#site-content-state h1{margin:0 0 12px;color:var(--load-text);font:700 clamp(21px,5vw,27px)/1.35 system-ui,"Segoe UI",Tahoma,sans-serif;letter-spacing:-.02em}
+#site-content-state p{margin:8px 0;color:var(--load-muted);font:400 15px/1.7 system-ui,"Segoe UI",Tahoma,sans-serif}
+#site-content-state [lang="ur"]{font-family:Tahoma,"Segoe UI",sans-serif;line-height:1.85;letter-spacing:0}
+html[lang="ur"] #site-content-state [data-state-en],html:not([lang="ur"]) #site-content-state [data-state-ur]{display:none}
+#site-content-state .site-state-wait{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:18px;color:var(--load-muted);font-size:13px}
+#site-content-state .site-state-spinner{flex:none;width:18px;height:18px;border:2px solid var(--load-line);border-top-color:var(--load-accent);border-radius:50%;animation:site-state-spin .9s linear infinite}
+#site-content-state .site-state-skeleton{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+#site-content-state .site-state-skeleton>div{padding:12px;border:1px solid var(--load-line);border-radius:14px;background:var(--load-card)}
+#site-content-state .site-state-skeleton i{display:block;height:92px;border-radius:9px;background:var(--load-soft)}
+#site-content-state .site-state-skeleton b,#site-content-state .site-state-skeleton span{display:block;height:9px;margin-top:12px;border-radius:8px;background:var(--load-soft)}
+#site-content-state .site-state-skeleton span{width:55%;height:7px;margin-top:8px}
+html[data-content-state="error"] #site-content-state .site-state-skeleton{display:none}
+#site-content-state .site-state-retry{margin-top:18px;min-height:46px;padding:10px 24px;border:1px solid var(--load-accent);border-radius:10px;background:#164b36;color:#fff;font:600 15px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif;cursor:pointer}
+#site-content-state .site-state-retry:focus-visible{outline:3px solid var(--load-accent);outline-offset:4px}
 @keyframes site-state-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.site-state-mark{animation:none}}
+@media(prefers-reduced-motion:reduce){#site-content-state .site-state-spinner{animation:none}}
+@media(max-height:540px){#site-content-state{place-items:start center;padding-block:16px}#site-content-state .site-state-skeleton{display:none}#site-content-state .site-state-card{padding:18px}#site-content-state .site-state-mark{margin-bottom:10px;width:44px;height:44px}}
 #site-refresh-notice{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--card,#fff);color:var(--text,#163a2d);border-bottom:1px solid var(--line,#d7e0dc);font:14px/1.6 system-ui,sans-serif}
 #site-refresh-notice[hidden]{display:none!important}
 #site-refresh-notice button{flex:none;min-height:44px;padding:8px 16px;border:1px solid var(--line,#d7e0dc);border-radius:8px;background:var(--navy,#064e3b);color:var(--on-brand,#fff);font:inherit;cursor:pointer}

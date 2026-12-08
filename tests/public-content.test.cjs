@@ -278,6 +278,58 @@ test('pagehide masks the page before caching and persisted pageshow forces a fre
   h.reveal(); assert.equal(h.root.dataset.contentState, 'ready');
 });
 
+test('unchanged back-forward restore verifies only the version before unmasking existing rendered content', async () => {
+  const wait = deferred();
+  const h = harness([published(), () => wait.promise]);
+  await h.window.JSA_CONTENT_READY; h.reveal();
+  h.window.emit('pagehide'); h.window.emit('pageshow', { persisted: true });
+  assert.equal(h.root.dataset.contentState, 'loading');
+  assert.equal(new URL(h.calls[1].url).searchParams.get('select'), 'updated_at');
+  wait.resolve({ ok: true, json: async () => [{ updated_at: '2026-12-05T12:00:00Z' }] });
+  await flush();
+  assert.equal(h.root.dataset.contentState, 'ready');
+  assert.equal(h.calls.length, 2);
+  assert.equal(h.updates.length, 0, 'An unchanged verified version must preserve controls and scroll.');
+});
+
+test('a changed back-forward version stays masked until the new record is fetched and rendered', async () => {
+  const wait = deferred(), next = currentContent(); next.brand.en = 'New after leaving'; next.gallery = [];
+  const h = harness([published(), { ok: true, json: async () => [{ updated_at: '2026-12-08T12:00:00Z' }] }, () => wait.promise]);
+  await h.window.JSA_CONTENT_READY; h.reveal();
+  h.window.emit('pagehide'); h.window.emit('pageshow', { persisted: true }); await flush();
+  assert.equal(h.root.dataset.contentState, 'loading');
+  assert.equal(h.calls.length, 3);
+  wait.resolve(published(next)); await flush();
+  assert.equal(h.window.SITE_CONTENT.brand.en, 'New after leaving');
+  assert.equal(h.window.SITE_CONTENT.gallery.length, 0);
+  assert.equal(h.root.dataset.contentState, 'loading');
+  h.reveal(); assert.equal(h.root.dataset.contentState, 'ready');
+});
+
+test('leaving aborts in-flight reads and stale completions cannot clear or replace a restore request', async () => {
+  const old = deferred(), returning = deferred();
+  const h = harness([published(), () => old.promise, () => returning.promise]);
+  await h.window.JSA_CONTENT_READY; h.reveal();
+  const staleRequest = h.window.JSA_PUBLIC_CONTENT.refresh();
+  h.window.emit('pagehide'); assert.equal(h.calls[1].init.signal.aborted, true);
+  h.window.emit('pageshow', { persisted: true }); assert.equal(h.calls.length, 3);
+  const bad = currentContent(); bad.brand.en = 'Stale completion';
+  old.resolve(published(bad)); await staleRequest;
+  assert.equal(h.window.SITE_CONTENT.brand.en, 'Current published brand');
+  assert.equal(h.root.dataset.contentState, 'loading');
+  returning.resolve({ ok: true, json: async () => [{ updated_at: '2026-12-05T12:00:00Z' }] }); await flush();
+  assert.equal(h.root.dataset.contentState, 'ready');
+});
+
+test('failed back-forward verification offers retry without revealing the cached record', async () => {
+  const h = harness([published(), () => Promise.reject(Error('offline'))]);
+  await h.window.JSA_CONTENT_READY; h.reveal();
+  h.window.emit('pagehide'); h.window.emit('pageshow', { persisted: true }); await flush();
+  assert.equal(h.root.dataset.contentState, 'error');
+  assert.equal(h.panel.hidden, false);
+  assert.equal(h.retry.hidden, false);
+});
+
 test('online recovery refreshes confirmed content even when its age limit has not elapsed', async () => {
   const h = harness([published(), published()]);
   await h.window.JSA_CONTENT_READY; h.reveal();

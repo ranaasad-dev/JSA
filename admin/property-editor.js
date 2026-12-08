@@ -53,6 +53,7 @@
       return 'JEA-' + String(number).padStart(3, '0');
     }
     function add() {
+      if (ctx.beforeNavigate && !ctx.beforeNavigate()) return;
       const content = propertyContent(), uid = crypto.randomUUID();
       const property = {
         uid, id: reserveReference(), category: content.categories.find(cat => cat.enabled !== false)?.id || content.categories[0]?.id || 'plots',
@@ -64,10 +65,11 @@
         keywords: [], visualType: 'unspecified', details: {}, status: 'available', updated: new Date().toISOString().slice(0, 10), photos: []
       };
       const draft = { key: uid, sourceKey: '', sourceFingerprint: null, property, rawNumbers: {}, touched: true, savedAt: new Date().toISOString() };
-      state.drafts.unshift(draft); state.selectedKey = draft.key; state.step = 'basic'; state.page = 1; state.filters = { text: '', category: '', status: '' };
+      state.drafts.unshift(draft); state.selectedKey = draft.key; state.step = 'basic';
       touch(draft); ctx.showProperties();
     }
     function edit(property) {
+      if (ctx.beforeNavigate && !ctx.beforeNavigate()) return;
       const sourceKey = key(property); let draft = state.drafts.find(item => item.sourceKey === sourceKey || item.key === sourceKey);
       if (!draft) {
         const p = details()?.normalizeProperty(property) || clone(property);
@@ -77,7 +79,7 @@
         draft = { key: p.uid || sourceKey, sourceKey, sourceFingerprint: JSON.stringify(property), property: p, rawNumbers: {}, touched: false, savedAt: new Date().toISOString() };
         state.drafts.push(draft);
       }
-      state.selectedKey = draft.key; state.step = 'basic'; lastApplied = ''; renderList(); renderEditor();
+      state.selectedKey = draft.key; state.step = 'basic'; lastApplied = ''; renderList(); renderEditor(); ctx.onViewChange?.('open');
     }
     function issues(draft) {
       const result = details()?.validateListing(draft.property, { requireReady: true }) || [];
@@ -93,7 +95,9 @@
       return 'basic';
     }
     function focusField(field) {
+      if (ctx.beforeNavigate && !ctx.beforeNavigate()) return;
       state.step = stepFor(field); renderEditor();
+      ctx.onViewChange?.('step');
       const nodes = [...editBox.querySelectorAll('[data-property-field]')];
       const input = nodes.find(item => item.dataset.propertyField === field) || nodes.find(item => item.dataset.propertyField.startsWith(field + '.')) || nodes[0];
       for (let parent = input?.parentElement; parent && parent !== editBox; parent = parent.parentElement) if (parent.tagName === 'DETAILS') parent.open = true;
@@ -126,6 +130,7 @@
       } else content.gallery.unshift(property);
       state.drafts = state.drafts.filter(item => item !== draft); state.selectedKey = ''; lastApplied = property.id;
       ctx.changed(); ctx.onDraftChange(); renderList(); renderEditor();
+      ctx.onViewClosed?.();
       ctx.message(words('Listing added to your changes. Use Publish changes to make it live.', 'پراپرٹی تبدیلیوں میں شامل ہے۔ ویب سائٹ پر دکھانے کے لیے شائع کریں۔'));
     }
     function photoUrls(property) { return (property.photos?.length ? property.photos : property.src ? [property.src] : []).flatMap(photo => typeof photo === 'string' ? [photo] : [photo.src, photo.thumbnail]).filter(Boolean); }
@@ -170,7 +175,7 @@
       if (!filtered.length) listBox.append(el('p', words('No matching listings. Clear the filters or add a property.', 'کوئی پراپرٹی نہیں ملی۔ فلٹر ہٹائیں یا نئی پراپرٹی شامل کریں۔'), 'property-list-empty'));
       for (const row of filtered.slice((state.page - 1) * pageSize, state.page * pageSize)) {
         const p = row.draft?.property || row.property;
-        const item = button('', () => { if (row.draft) { state.selectedKey = row.draft.key; state.step = 'basic'; renderList(); renderEditor(); } else edit(row.property); }, 'property-summary-row');
+        const item = button('', () => { if (row.draft) { if (ctx.beforeNavigate && !ctx.beforeNavigate()) return; state.selectedKey = row.draft.key; state.step = 'basic'; renderList(); renderEditor(); ctx.onViewChange?.('open'); } else edit(row.property); }, 'property-summary-row');
         const active = state.selectedKey && (row.draft?.key === state.selectedKey); item.setAttribute('aria-pressed', String(!!active));
         const first = p.photos?.[0] || p.src; const imageUrl = typeof first === 'string' ? first : first?.thumbnail || first?.src;
         if (imageUrl) { const image = el('img'); image.src = ctx.previewUrl(imageUrl); image.alt = ''; image.width = 50; image.height = 60; image.loading = 'lazy'; image.decoding = 'async'; item.append(image); }
@@ -185,11 +190,11 @@
     function renderEditor() {
       disposeEditorCombos(); if (!editBox) return; editBox.replaceChildren();
       const draft = selected(); editBox.closest('.property-workspace')?.classList.toggle('is-editing', !!draft); if (!draft) { editBox.append(el('h2', lastApplied ? words('Ready to publish', 'شائع کرنے کے لیے تیار') : words('Choose a property', 'پراپرٹی منتخب کریں')), el('p', lastApplied ? words(`${lastApplied} is in your changes. Publish when ready; other drafts stay private.`, `${lastApplied} تبدیلیوں میں شامل ہے۔ تیار ہونے پر شائع کریں؛ دوسرے مسودے نجی رہیں گے۔`) : words('Choose one listing to edit, or add a new poster. Unfinished drafts stay on this device.', 'ایک پراپرٹی منتخب کریں یا نیا پوسٹر شامل کریں۔ نامکمل مسودے اسی ڈیوائس پر محفوظ رہیں گے۔'))); return; }
-      editBox.append(button(words('← All properties', 'تمام پراپرٹیز'), () => { state.selectedKey = ''; renderList(); renderEditor(); }, 'property-editor-back'));
+      editBox.append(button(words('← All properties', 'تمام پراپرٹیز'), () => { if (ctx.onBackToList) return ctx.onBackToList(); state.selectedKey = ''; renderList(); renderEditor(); }, 'property-editor-back'));
       const p = draft.property, header = el('div', '', 'property-edit-heading'); header.append(el('h2', p.id), el('span', words('Local draft', 'مقامی مسودہ'), 'badge')); editBox.append(header);
       const tabs = el('div', '', 'property-steps'); tabs.setAttribute('aria-label', words('Editor sections', 'ایڈیٹر کے حصے'));
       const steps = [['basic', 'Details', 'تفصیلات'], ['location', 'Location', 'علاقہ'], ['pricing', 'Price & area', 'قیمت و رقبہ'], ['photos', 'Poster', 'پوسٹر'], ['review', 'Review', 'جائزہ']];
-      for (const [id, en, ur] of steps) { const item = button(words(en, ur), () => { state.step = id; renderEditor(); }); item.setAttribute('aria-pressed', String(state.step === id)); tabs.append(item); } editBox.append(tabs);
+      for (const [id, en, ur] of steps) { const item = button(words(en, ur), () => { if (state.step === id || (ctx.beforeNavigate && !ctx.beforeNavigate())) return; state.step = id; renderEditor(); ctx.onViewChange?.('step'); }); item.setAttribute('aria-pressed', String(state.step === id)); tabs.append(item); } editBox.append(tabs);
       const body = el('div', '', 'property-edit-body'); editBox.append(body);
       if (state.step === 'basic') basic(body, draft);
       else if (state.step === 'location') locationFields(body, draft);
@@ -199,7 +204,7 @@
       const actions = el('div', '', 'property-editor-actions');
       const applyButton = button(words('Apply to website changes', 'ویب سائٹ کی تبدیلیوں میں شامل کریں'), () => apply(draft), 'primary'); applyButton.dataset.applyDraft = 'property'; applyButton.disabled = !!ctx.isBusy?.(); actions.append(applyButton);
       actions.append(button(words('Save draft', 'مسودہ محفوظ کریں'), () => { touch(draft); if (ctx.saveDraftNow()) ctx.message(words('Draft saved on this device. It is not public.', 'مسودہ اسی ڈیوائس پر محفوظ ہے؛ پبلک نہیں ہے۔')); }));
-      actions.append(button(words('Discard draft', 'مسودہ ہٹائیں'), () => { if (!confirm(words('Discard this local draft? The published listing will not change.', 'یہ مقامی مسودہ ہٹا دیں؟ شائع شدہ پراپرٹی تبدیل نہیں ہوگی۔'))) return; state.drafts = state.drafts.filter(item => item !== draft); state.selectedKey = ''; ctx.onDraftChange(); renderList(); renderEditor(); }, 'danger'));
+      actions.append(button(words('Discard draft', 'مسودہ ہٹائیں'), () => { if (ctx.isBusy?.()) return ctx.message(words('Wait for the current operation to finish.', 'موجودہ کام مکمل ہونے دیں۔'), true); if (!confirm(words('Discard this local draft? The published listing will not change.', 'یہ مقامی مسودہ ہٹا دیں؟ شائع شدہ پراپرٹی تبدیل نہیں ہوگی۔'))) return; state.drafts = state.drafts.filter(item => item !== draft); state.selectedKey = ''; ctx.onDraftChange(); renderList(); renderEditor(); ctx.onViewClosed?.(); }, 'danger'));
       editBox.append(actions, el('p', words('Apply adds this listing to your pending changes. Publish changes makes those changes live.', 'شامل کرنے سے پراپرٹی زیرِ انتظار تبدیلیوں میں آئے گی۔ شائع کرنے پر ویب سائٹ اپ ڈیٹ ہوگی۔'), 'note'));
     }
     function textField(parent, draft, object, field, label, path, multiline = false) {
@@ -324,7 +329,7 @@
       if (!p.landArea) parent.append(el('p', words('Area is unknown: area-range search will not match this listing yet.', 'رقبہ نامعلوم ہے: یہ پراپرٹی ابھی رقبے کی حد والی تلاش میں شامل نہیں ہوگی۔'), 'note'));
       const first = p.photos?.[0] || p.src; if (first) { const image = el('img', '', 'property-full-preview'); image.src = ctx.previewUrl(typeof first === 'string' ? first : first.src); image.alt = tr(p.alt) || tr(p.caption); parent.append(image); }
       parent.append(button(words('Download this draft', 'یہ مسودہ ڈاؤن لوڈ کریں'), () => ctx.download('JSA-property-draft-' + p.id + '.json', JSON.stringify({ version: 1, draft }, null, 2))));
-      if (draft.sourceKey) parent.append(button(words('Remove listing from website', 'پراپرٹی ویب سائٹ سے ہٹائیں'), () => { if (!confirm(words('Remove this listing? Publish changes applies removal. Its images remain in Image library until reviewed.', 'یہ پراپرٹی ہٹا دیں؟ شائع کرنے پر ہٹے گی۔ تصاویر جائزے تک تصویری لائبریری میں رہیں گی۔'))) return; const current = propertyContent(); current.gallery = current.gallery.filter(item => key(item) !== draft.sourceKey); state.drafts = state.drafts.filter(item => item !== draft); state.selectedKey = ''; ctx.changed(); ctx.onDraftChange(); renderList(); renderEditor(); }, 'danger'));
+      if (draft.sourceKey) parent.append(button(words('Remove listing from website', 'پراپرٹی ویب سائٹ سے ہٹائیں'), () => { if (ctx.isBusy?.()) return ctx.message(words('Wait for the current operation to finish.', 'موجودہ کام مکمل ہونے دیں۔'), true); if (!confirm(words('Remove this listing? Publish changes applies removal. Its images remain in Image library until reviewed.', 'یہ پراپرٹی ہٹا دیں؟ شائع کرنے پر ہٹے گی۔ تصاویر جائزے تک تصویری لائبریری میں رہیں گی۔'))) return; const current = propertyContent(); current.gallery = current.gallery.filter(item => key(item) !== draft.sourceKey); state.drafts = state.drafts.filter(item => item !== draft); state.selectedKey = ''; ctx.changed(); ctx.onDraftChange(); renderList(); renderEditor(); ctx.onViewClosed?.(); }, 'danger'));
     }
     function renderSettings(target) {
       const content = propertyContent(); content.propertySettings ||= {}; const settings = content.propertySettings; settings.serviceCities ||= []; settings.customLocations ||= [];
@@ -349,7 +354,9 @@
         settings.customLocations.push(place); if (kind === 'city') settings.serviceCities.push(place.id); ctx.changed(); nameEn.value = ''; nameUr.value = ''; district.value = ''; drawCities(); ctx.message(words('Location added to changes. Publish to make it available.', 'لوکیشن تبدیلیوں میں شامل ہے۔ دستیاب کرنے کے لیے شائع کریں۔'));
       })); panel.append(missing); target.append(panel);
     }
-    return Object.freeze({ mount, add, snapshot, restore, reset, countDrafts: () => state.drafts.filter(worthSaving).length, draftContent: () => state.drafts.map(item => item.property), disposeView: disposeCombos });
+    function getView() { return { editorKey: selected()?.key || '', step: state.step, page: state.page, filters: clone(state.filters) }; }
+    function setView(view = {}) { state.selectedKey = state.drafts.some(draft => draft.key === view.editorKey) ? view.editorKey : ''; if (['basic', 'location', 'pricing', 'photos', 'review'].includes(view.step)) state.step = view.step; if (Number.isInteger(view.page) && view.page > 0) state.page = view.page; if (view.filters) state.filters = { text: String(view.filters.text || ''), category: String(view.filters.category || ''), status: String(view.filters.status || '') }; }
+    return Object.freeze({ mount, add, snapshot, restore, reset, getView, setView, countDrafts: () => state.drafts.filter(worthSaving).length, draftContent: () => state.drafts.map(item => item.property), disposeView: disposeCombos });
   }
   return Object.freeze({ create, numeric, pageSize });
 });

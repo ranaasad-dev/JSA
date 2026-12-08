@@ -105,6 +105,7 @@
       const target=blocked?document.getElementById('page-unavailable'):main;
       if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
     }
+    window.JSA_PUBLIC_NAVIGATION?.refresh();
   }
   // Guard existing or stale controls as well as their visual presentation.
   document.addEventListener('click',event=>{

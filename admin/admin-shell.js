@@ -10,12 +10,13 @@
   const backdrop = $('.menu-backdrop');
   const display = $('#display-settings');
   const mobile = window.matchMedia('(max-width:850px)');
-  let language = 'en', authenticated = false, drawerOpen = false, returnFocus = null, measureFrame = 0;
+  let language = 'en', authenticated = false, drawerOpen = false, returnFocus = null, measureFrame = 0, layerHandler = null, reportedDisplay = false;
   const openGroups = new Set(['manage']);
   const paths = {
     menu: ['M4 6h16M4 12h16M4 18h16'],
     search: ['M21 21l-5-5', 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0'],
     close: ['M6 6l12 12M6 18L18 6'],
+    back: ['M19 12H5M12 5l-7 7 7 7'],
     overview: ['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
     controls: ['M7 5h10a7 7 0 0 1 0 14H7A7 7 0 0 1 7 5', 'M10 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
     home: ['M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7'],
@@ -68,6 +69,8 @@
     en:{ display:'DISPLAY & ACCOUNT', font:'Font', size:'Size', viewWebsite:'View website ↗', workspace:'WORKSPACE', menuHeading:'Your control centre', searchMenu:'Search menu', mainAdmin:'Main admin workspace', administration:'JOYIA / ADMINISTRATION', placeholder:'Find a section…', empty:'No matching sections. Try a different word.', menu:'Menu', close:'Close menu', clear:'Clear search', logout:'Sign out', reload:'Reload', backup:'Backup', publish:'Publish changes', themeDark:'Dark mode', themeLight:'Light mode', skip:'Skip to editor' },
     ur:{ display:'ڈسپلے اور اکاؤنٹ', font:'فونٹ', size:'سائز', viewWebsite:'ویب سائٹ دیکھیں ↗', workspace:'ورک اسپیس', menuHeading:'آپ کا کنٹرول سینٹر', searchMenu:'مینو میں تلاش', mainAdmin:'مین ایڈمن ورک اسپیس', administration:'جوئیہ / انتظامیہ', placeholder:'مطلوبہ سیکشن تلاش کریں…', empty:'کوئی سیکشن نہیں ملا۔ دوسرا لفظ لکھیں۔', menu:'مینو', close:'مینو بند کریں', clear:'تلاش صاف کریں', logout:'سائن آؤٹ', reload:'دوبارہ لوڈ', backup:'بیک اَپ', publish:'شائع کریں', themeDark:'ڈارک موڈ', themeLight:'لائٹ موڈ', skip:'ایڈیٹر پر جائیں' }
   };
+  Object.assign(copy.en,{back:'Back',overview:'Overview',backWebsite:'← Back to website',checkingSession:'Checking your admin session…',loadingWorkspace:'Loading your workspace…',loadingHelp:'Your saved website content is being checked. Please wait.',retryLoading:'Retry',slowLoading:'Taking longer than usual. Check your connection, then retry.'});
+  Object.assign(copy.ur,{back:'واپس',overview:'جائزہ',backWebsite:'ویب سائٹ پر واپس جائیں',checkingSession:'ایڈمن سیشن چیک ہو رہا ہے…',loadingWorkspace:'آپ کا ورک اسپیس لوڈ ہو رہا ہے…',loadingHelp:'ویب سائٹ کا محفوظ مواد چیک ہو رہا ہے۔ براہِ کرم انتظار کریں۔',retryLoading:'دوبارہ کوشش کریں',slowLoading:'معمول سے زیادہ وقت لگ رہا ہے۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔'});
   function icon(name, className='ui-icon') {
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.65','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:className})) svg.setAttribute(key,value);
@@ -98,16 +101,17 @@
     if(modal){sidebar.setAttribute('role','dialog');sidebar.setAttribute('aria-modal','true');}
     else {sidebar.removeAttribute('role');sidebar.removeAttribute('aria-modal');}
   }
-  function closeMenu(restoreFocus=true) {
+  function closeMenu(restoreFocus=true,silent=false) {
     const wasOpen=drawerOpen;
     drawerOpen=false;updateDrawer();
     if(wasOpen && restoreFocus && returnFocus && returnFocus.isConnected && !returnFocus.hidden) returnFocus.focus({preventScroll:true});
+    if(wasOpen && !silent)layerHandler?.(null);
   }
-  function openMenu(focusSearch=true, trigger=$('#admin-menu-toggle')) {
+  function openMenu(focusSearch=true, trigger=$('#admin-menu-toggle'),silent=false) {
     if(!authenticated) return;
-    display.open=false;
+    reportedDisplay=false;display.open=false;
     returnFocus=trigger;
-    if(mobile.matches){drawerOpen=true;updateDrawer();}
+    if(mobile.matches){const changed=!drawerOpen;drawerOpen=true;updateDrawer();if(changed&&!silent)layerHandler?.('menu');}
     if(focusSearch){search.focus({preventScroll:true});search.select();}
     else $('#admin-menu-close').focus({preventScroll:true});
   }
@@ -148,6 +152,8 @@
     labelControl($('#reload'),'reload',words.reload);
     labelControl($('#export'),'backup',words.backup);
     labelControl($('#publish'),'publish',words.publish);
+    if($('#admin-back'))labelControl($('#admin-back'),'back',words.back);
+    if($('#admin-overview'))labelControl($('#admin-overview'),'overview',words.overview);
     $('#logout').textContent=words.logout;
     $('.skip-link').textContent=words.skip;
     search.placeholder=words.placeholder;
@@ -196,7 +202,7 @@
     queueMeasure();
   }
   function afterNavigate() {
-    closeMenu(false);
+    closeMenu(false,true);reportedDisplay=false;display.open=false;
     window.scrollTo({top:0,behavior:'auto'});
     $('#section-title').focus({preventScroll:true});
     queueMeasure();
@@ -206,7 +212,7 @@
     $('#admin-menu-toggle').hidden=!authenticated;
     $('#admin-menu-search').hidden=!authenticated;
     $('.skip-link').hidden=!authenticated;
-    if(!authenticated) closeMenu(false);
+    if(!authenticated) closeMenu(false,true);
     updateDrawer();queueMeasure();
   }
 
@@ -224,7 +230,7 @@
   $('#admin-menu-search').addEventListener('click',()=>openMenu(true,$('#admin-menu-search')));
   $('#admin-menu-close').addEventListener('click',()=>closeMenu());
   backdrop.addEventListener('click',()=>closeMenu());
-  display.addEventListener('toggle',queueMeasure);
+  display.addEventListener('toggle',()=>{if(reportedDisplay!==display.open){reportedDisplay=display.open;if(display.open)closeMenu(false,true);layerHandler?.(display.open?'display':null);}queueMeasure();});
   document.addEventListener('click',event=>{if(display.open && !display.contains(event.target))display.open=false;});
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'){
@@ -241,6 +247,7 @@
   mobile.addEventListener('change',()=>{closeMenu(false);queueMeasure();});
   window.addEventListener('resize',queueMeasure,{passive:true});
   if(window.ResizeObserver){const observer=new ResizeObserver(queueMeasure);observer.observe($('.top'));observer.observe($('.publish-bar'));}
-  window.JSA_ADMIN_UI={renderNav,afterRender,afterNavigate,setAuthenticated,syncLanguage,updateTheme};
+  function setLayer(layer){if(layer==='menu'&&mobile.matches)openMenu(true,$('#admin-menu-toggle'),true);else closeMenu(false,true);reportedDisplay=layer==='display';display.open=reportedDisplay;queueMeasure();}
+  window.JSA_ADMIN_UI={renderNav,afterRender,afterNavigate,setAuthenticated,syncLanguage,updateTheme,setLayer,getLayer:()=>drawerOpen?'menu':display.open?'display':'',onLayerChange:handler=>{layerHandler=handler;}};
   syncLanguage('en');setAuthenticated(false);queueMeasure();
 })();

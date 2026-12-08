@@ -8,6 +8,7 @@
   const area = document.querySelector(isAds ? '#advertisement-gallery-section' : '#profile-gallery-section');
   if (!area) return;
   const f = window.JSA_FEATURES;
+  const navigation=window.JSA_PUBLIC_NAVIGATION,contextName='collection:'+page;
   const enabled = key => f.enabled(C, key);
   const lang = () => document.documentElement.lang === 'ur' ? 'ur' : 'en';
   const tr = value => typeof value === 'string' ? value : value?.[lang()] || value?.en || value?.ur || '';
@@ -65,9 +66,9 @@
     if (isAds) { if (lastQuery) url.searchParams.set('q', lastQuery); else url.searchParams.delete('q'); }
     else { if (lastAlbum && lastAlbum !== 'all') url.searchParams.set('album', lastAlbum); else url.searchParams.delete('album'); }
     if (url.searchParams.has(param) || url.searchParams.has('lang')) url.searchParams.set('lang', lang());
-    if(push&&modal){try{history.replaceState({...history.state,collectionVisible:visible,collectionY:window.scrollY},'',location.href)}catch(_){}}
+    if(push&&modal){try{const state={...history.state,collectionVisible:visible,collectionY:window.scrollY};if(navigation)navigation.writeState(state,location.href,{mode:'replace'});else history.replaceState(state,'',location.href)}catch(_){}}
     const state = { ...(history.state || {}), jsaCollectionEntry: modal, jsaCollectionPage: page, collectionVisible: visible, collectionY: window.scrollY };
-    try { if (push && url.href !== location.href) history.pushState(state, '', url.href); else history.replaceState(state, '', url.href); } catch (_) {}
+    try { const mode=push&&url.href!==location.href?'push':'replace';if(navigation)navigation.writeState(state,url.href,{mode,context:modal?contextName:null});else history[mode==='push'?'pushState':'replaceState'](state,'',url.href); } catch (_) {}
   }
   function hydrate() {
     const params = new URL(location.href).searchParams;
@@ -174,12 +175,13 @@
   }
   function close({ back = true } = {}) {
     active = null; if (viewer.open) viewer.close();
-    if (back && history.state?.jsaCollectionEntry && history.state?.jsaCollectionPage === page) { history.back(); return; }
+    if (back && history.state?.jsaCollectionEntry && history.state?.jsaCollectionPage === page) { if(navigation){if(navigation.leaveContext(contextName))return;}else{history.back();return;} }
     writeUrl({ selected: '', modal: false }); showNotice(false);
   }
   function syncSelected() {
     const requested = new URL(location.href).searchParams.get(param);
     if (!requested) { active = null; if (viewer.open) viewer.close(); showNotice(false); return; }
+    if(navigation&&allowed()){const plain=new URL(location.href);plain.searchParams.delete(param);navigation.ensureViewer(contextName,plain.href,{jsaCollectionEntry:true,jsaCollectionPage:page,collectionVisible:visible});}
     const item = entries().find(entry => key(entry) === requested || entry.id === requested);
     if (!item || !canView()) { active = null; if (viewer.open) viewer.close(); showNotice(true); return; }
     if (viewer.open && key(active) === key(item)) { active = item; renderViewer(); } else open(item);
@@ -204,7 +206,9 @@
   viewer.addEventListener('cancel', event => { event.preventDefault(); close(); });
   viewer.addEventListener('close', () => { if (opener?.isConnected && allowed()) opener.focus({ preventScroll: true }); if (restoreY !== null) window.scrollTo({ top: restoreY, behavior: 'instant' }); });
   viewer.addEventListener('click', event => { if (event.target !== viewer) return; const box = viewer.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close(); });
-  window.addEventListener('popstate', () => { hydrate(); visible = Math.max(8, Number(history.state?.collectionVisible) || 8); render(); });
+  navigation?.registerContext(contextName,{urlManaged:true,dialog:viewer,isOpen:()=>viewer.open||new URL(location.href).searchParams.has(param),open:()=>syncSelected(),close:()=>close()});
+  navigation?.dialogButton(viewer);
+  window.addEventListener('popstate', event => { if(navigation?.isContextTraversal(event))return;hydrate(); visible = Math.max(8, Number(history.state?.collectionVisible) || 8); render(); });
   document.addEventListener('jsa:public-rendered', render);
   hydrate(); render();
 })().catch(() => { const box = document.querySelector('.poster-collection-status'); if (box) box.textContent = document.documentElement.lang === 'ur' ? 'پوسٹر لوڈ نہیں ہو سکے۔ صفحہ دوبارہ کھولیں۔' : 'Posters could not be loaded. Please reload this page.'; });

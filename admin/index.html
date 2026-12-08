@@ -1,42 +1,57 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-admin-boot="pending">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>JSA · Admin Studio</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="admin.css?v=20261208-complete">
-  <link rel="stylesheet" href="../assets/css/location-options.css?v=20261208-complete">
-  <link rel="stylesheet" href="../assets/css/feedback.css?v=20261208-complete">
-  <link rel="stylesheet" href="../assets/css/engagement.css?v=20261208-complete">
-  <script defer src="../assets/js/supabase-config.js"></script>
-  <script defer src="../assets/js/branding.js?v=20261208-complete"></script>
-  <script defer src="../assets/vendor/supabase.js"></script>
-  <script defer src="../assets/js/site-content.js"></script>
-  <script defer src="../assets/js/feature-controls.js?v=20261208-complete"></script>
-  <script defer src="../assets/js/public-theme.js?v=20261208-complete"></script>
-  <script defer src="../assets/js/property-details.js?v=20261208-complete"></script>
-  <script defer src="../assets/js/category-model.js?v=20261208-complete"></script>
-  <script defer src="../assets/js/content-model.js?v=20261208-complete"></script>
-  <script defer src="../assets/js/media-tools.js?v=20261208-complete"></script>
-  <script defer src="../assets/js/location-options.js?v=20261208-complete"></script>
-  <script defer src="../assets/js/archive-tools.js?v=20261208-complete"></script>
-  <script defer src="draft-store.js?v=20261208-complete"></script>
-  <script defer src="property-editor.js?v=20261208-complete"></script>
-  <script defer src="category-admin.js?v=20261208-complete"></script>
-  <script defer src="poster-admin.js?v=20261208-complete"></script>
-  <script defer src="feedback-admin.js?v=20261208-complete"></script>
-  <script defer src="analytics-admin.js?v=20261208-complete"></script>
-  <script defer src="backup-tools.js?v=20261208-complete"></script>
-  <script defer src="admin-shell.js?v=20261208-complete"></script>
-  <script defer src="admin.js?v=20261208-complete"></script>
+  <style>
+    html[data-admin-boot]{background:#f5f5ef;color:#193b31;font-family:system-ui,sans-serif}html[data-admin-boot] body{margin:0;min-height:100vh;background:inherit}html[data-admin-boot] .top,html[data-admin-boot] .skip-link,html[data-admin-boot] #login-panel,html[data-admin-boot] #workspace{display:none!important}html[data-admin-boot] #admin-loading{display:block!important;box-sizing:border-box;width:min(480px,calc(100% - 32px));margin:12vh auto;padding:28px;border:1px solid #dce3d9;border-radius:14px;background:#fffefa;color:#193b31;font:15px/1.7 system-ui,sans-serif}html[data-admin-boot] #admin-loading h1{font:600 26px/1.4 system-ui,sans-serif;color:inherit;margin:18px 0 12px}html[data-admin-boot] #admin-loading p{color:inherit}html[data-admin-boot] #admin-loading .actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}html[data-admin-boot] #admin-loading button,html[data-admin-boot] #admin-loading a{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;font:600 14px/1.5 system-ui,sans-serif;color:#193b31;background:transparent;border:1px solid #a4b6aa;border-radius:8px}html[data-admin-boot] .admin-loading-indicator{display:block;width:30px;height:30px;border:3px solid #dce3d9;border-top-color:#164d3b;border-radius:50%}html[data-admin-boot=error] .admin-loading-indicator{border-color:#aa8137}html[data-admin-boot] [hidden]:not(#admin-loading){display:none!important}
+    @media(prefers-color-scheme:dark){html[data-admin-boot]{background:#0d2019;color:#edf1e9}html[data-admin-boot] #admin-loading{background:#163027;color:#edf1e9;border-color:#344c3f}html[data-admin-boot] #admin-loading button,html[data-admin-boot] #admin-loading a{color:#edf1e9;border-color:#809887}}
+  </style>
+  <script>
+    (()=>{let appReady=false,failed=false,slow=false;const loaded=new Set(),root=document.documentElement;
+      function status(){const panel=document.getElementById('admin-loading');if(!panel)return;const hint=document.getElementById('admin-loading-slow');if(failed){panel.hidden=false;panel.setAttribute('aria-busy','false');panel.querySelector('h1').textContent='Admin could not finish loading / ایڈمن لوڈ نہیں ہو سکا';panel.querySelector('p').textContent='Check your connection and retry. Your saved website data has not been changed. / کنکشن چیک کر کے دوبارہ کوشش کریں۔ محفوظ ڈیٹا تبدیل نہیں ہوا۔';hint.hidden=true;}else if(slow)hint.hidden=false;}
+      function fail(){if(!root.hasAttribute('data-admin-boot'))return;failed=true;root.dataset.adminBoot='error';clearTimeout(deadline);status();}
+      function reveal(){if(failed){status();return;}if(appReady&&loaded.size===4){clearTimeout(deadline);clearTimeout(slowTimer);root.removeAttribute('data-admin-boot');}else status();}
+      const slowTimer=setTimeout(()=>{slow=true;status();},3500),deadline=setTimeout(fail,25000);
+      window.JSA_ADMIN_STARTUP={styleLoaded:link=>{loaded.add(link.dataset.adminStyle);reveal();},complete:()=>{appReady=true;reveal();},fail};
+      window.addEventListener('error',event=>{if(event.target?.matches?.('script[data-admin-essential],link[data-admin-style]')||event.target===window)fail();},true);
+      document.addEventListener('DOMContentLoaded',status);
+    })();
+  </script>
+  <link rel="stylesheet" href="admin.css?v=20261208-nav-loading" media="print" data-admin-style="main" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
+  <link rel="stylesheet" href="../assets/css/location-options.css?v=20261208-complete" media="print" data-admin-style="locations" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
+  <link rel="stylesheet" href="../assets/css/feedback.css?v=20261208-complete" media="print" data-admin-style="feedback" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
+  <link rel="stylesheet" href="../assets/css/engagement.css?v=20261208-complete" media="print" data-admin-style="engagement" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
+  <script defer data-admin-essential src="../assets/js/supabase-config.js"></script>
+  <script defer data-admin-essential src="../assets/js/branding.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/vendor/supabase.js"></script>
+  <script defer data-admin-essential src="../assets/js/site-content.js"></script>
+  <script defer data-admin-essential src="../assets/js/feature-controls.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/js/public-theme.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/js/property-details.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/js/category-model.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/js/content-model.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/js/media-tools.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/js/location-options.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/js/archive-tools.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="draft-store.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="property-editor.js?v=20261208-nav-loading"></script>
+  <script defer data-admin-essential src="category-admin.js?v=20261208-nav-loading"></script>
+  <script defer data-admin-essential src="poster-admin.js?v=20261208-nav-loading"></script>
+  <script defer data-admin-essential src="feedback-admin.js?v=20261208-nav-loading"></script>
+  <script defer data-admin-essential src="analytics-admin.js?v=20261208-nav-loading"></script>
+  <script defer data-admin-essential src="backup-tools.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="admin-shell.js?v=20261208-nav-loading"></script>
+  <script defer data-admin-essential src="admin.js?v=20261208-nav-loading"></script>
 </head>
 <body>
   <a class="skip-link" href="#editor" hidden>Skip to editor</a>
   <header class="top">
     <div class="top-main">
-      <a class="identity" href="../index.html">
+      <a class="identity" id="admin-home-link" href="../index.html">
         <img data-brand-logo width="48" height="48" hidden alt="Joyia Estate Advisor">
         <span>JOYIA ESTATE ADVISOR<small>CONTENT STUDIO · MAIN ADMIN</small></span>
       </a>
@@ -65,7 +80,15 @@
       </div>
     </div>
   </header>
-  <main id="login-panel" class="login">
+  <section id="admin-loading" class="login admin-loading" role="status" aria-live="polite" aria-busy="true">
+    <span class="admin-loading-indicator" aria-hidden="true"></span>
+    <h1 data-shell-text="checkingSession">Checking your admin session…</h1>
+    <p data-shell-text="loadingHelp">Your saved website content is being checked. Please wait.</p>
+    <p id="admin-loading-slow" data-shell-text="slowLoading" hidden>Taking longer than usual. Check your connection, then retry.</p>
+    <div class="actions"><button id="admin-loading-retry" type="button" data-shell-text="retryLoading" onclick="location.reload()">Retry</button><a class="admin-return-link" href="../index.html" data-shell-text="backWebsite">← Back to website</a></div>
+  </section>
+  <main id="login-panel" class="login" hidden>
+    <a class="admin-return-link" href="../index.html" data-shell-text="backWebsite">← Back to website</a>
     <span class="overline">YOUR BUSINESS, IN YOUR HANDS</span>
     <h1>Welcome back.</h1>
     <p>Website ka content, properties aur pictures ek jagah manage karein.</p>
@@ -101,6 +124,10 @@
         <span id="save-state" class="badge">Not published yet</span>
       </div>
       <div class="publish-bar">
+        <nav class="admin-context-nav" aria-label="Workspace navigation">
+          <button id="admin-back" type="button" disabled>← Back</button>
+          <button id="admin-overview" type="button" disabled>Overview</button>
+        </nav>
         <span id="change-state" role="status" aria-live="polite">No unsaved changes</span>
         <div class="actions">
           <button id="reload" type="button">Reload</button>
