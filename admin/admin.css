@@ -645,3 +645,28 @@ html[dir=rtl] #admin-back .ui-icon { transform:scaleX(-1); }
   .publish-bar>.actions { grid-column:1/-1; grid-row:2; width:100%; }
 }
 @media(prefers-reduced-motion:reduce) { .admin-loading-indicator { animation:none; } }
+
+/* A focused editor uses the existing sticky action surface. Its list returns
+   through All properties / All posters, rather than sitting above a long form. */
+#editor { overflow-anchor:none; }
+.property-workspace.is-editing { grid-template-columns:minmax(0,1fr); }
+.property-workspace.is-editing>.property-list-panel { display:none; }
+.property-reference-note { margin:12px 0 18px; padding:11px 13px; background:var(--surface-soft); border:1px solid var(--line); border-radius:9px; color:var(--muted); font-size:12px; line-height:1.8; }
+.property-reference-note summary { cursor:pointer; color:var(--ink); font-weight:600; }
+.property-reference-note p { margin:8px 0 0; }
+.publish-bar[data-editing=true]>.actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.3fr) 44px; align-items:stretch; min-width:0; }
+.publish-bar[data-editing=true]>.actions>button { min-width:0; min-height:44px; white-space:normal; }
+#quick-apply-draft { border-color:var(--gold); background:var(--accent-soft); color:var(--ink); }
+.editor-more-actions { position:relative; min-width:0; align-self:stretch; margin:0; padding:0; border:0; }
+.editor-more-actions>summary { display:flex; align-items:center; justify-content:center; min-height:44px; height:100%; padding:0; border:1px solid var(--line); border-radius:9px; background:var(--white); color:var(--ink); list-style:none; cursor:pointer; }
+.editor-more-actions>summary::-webkit-details-marker { display:none; }
+.editor-more-actions>summary:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.editor-more-icon { font-family:Arial,sans-serif; font-size:24px; font-weight:bold; line-height:1; }
+.editor-more-menu { position:absolute; inset-inline-end:0; top:calc(100% + 8px); display:grid; gap:6px; min-width:160px; padding:9px; border:1px solid var(--line); border-radius:10px; background:var(--white); box-shadow:var(--shadow); z-index:1; }
+.editor-more-menu button { width:100%; }
+.property-editor-panel:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+@media(max-width:600px) {
+  .publish-bar[data-editing=true]>.actions { width:100%; gap:5px; }
+  .publish-bar[data-editing=true]>.actions>button { padding-inline:5px; font-size:11px; }
+  .property-reference-note { font-size:11px; }
+}

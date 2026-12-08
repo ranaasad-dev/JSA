@@ -6,14 +6,14 @@ let client,content=M.normalize(window.SITE_CONTENT),stamp=null,dirty=false,activ
 const clone=M.clone,bi=M.bi;
 const replacedImages=new Set();
 const propertySearchDrafts=new WeakMap();
-let recoveryStore=null,recoveryCandidate=null,recoveryTimer=0,recoveryError=false;
+let recoveryStore=null,recoveryCandidate=null,recoveryTimer=0,recoveryError=false,publishedContent=null;
 const propertyEditor=window.JSA_PROPERTY_EDITOR?.create({
- getContent:()=>content,getLanguage:()=>uiLang,changed,onDraftChange:queueRecoverySave,
- showProperties:()=>editorNavigation('properties','open'),beforeNavigate:beforeNavigation,onViewChange:type=>editorNavigation('properties',type),onBackToList:backToList,onViewClosed:backToList,
+ getContent:()=>content,getPublishedContent:()=>publishedContent,getLanguage:()=>uiLang,changed,onDraftChange:queueRecoverySave,
+ showProperties:()=>editorNavigation('properties','open'),beforeNavigate:beforeEditorNavigation,onViewChange:type=>editorNavigation('properties',type),onListChange:editorListNavigation,onBackToList:backToList,onViewClosed:backToList,
  saveDraftNow:saveRecovery,uploadPropertyPhoto,previewUrl,download,message,task,isBusy:()=>busy>0,
  queueRemovedImage:url=>{if(url)replacedImages.add(url);}
 });
-const posterEditor=window.JSA_POSTER_ADMIN?.create({getContent:()=>content,getLanguage:()=>uiLang,changed,onDraftChange:queueRecoverySave,saveDraftNow:saveRecovery,uploadPropertyPhoto,previewUrl,message,task,isBusy:()=>busy>0,beforeNavigate:beforeNavigation,onViewChange:type=>editorNavigation(active,type),onBackToList:backToList,onViewClosed:backToList});
+const posterEditor=window.JSA_POSTER_ADMIN?.create({getContent:()=>content,getLanguage:()=>uiLang,changed,onDraftChange:queueRecoverySave,saveDraftNow:saveRecovery,uploadPropertyPhoto,previewUrl,message,task,isBusy:()=>busy>0,beforeNavigate:beforeEditorNavigation,onViewChange:type=>editorNavigation(active,type),onBackToList:backToList,onViewClosed:backToList});
 const categoryEditor=window.JSA_CATEGORY_ADMIN?.create({getContent:()=>content,getLanguage:()=>uiLang,getPropertyDrafts:()=>propertyEditor?.draftContent()||[],changed,onDraftChange:queueRecoverySave,message,beforeNavigate:beforeNavigation,onViewChange:type=>editorNavigation('categories',type),onBackToList:backToList,onViewClosed:backToList});
 const draftCount=()=> (propertyEditor?.countDrafts()||0)+(posterEditor?.countDrafts()||0)+(categoryEditor?.countDrafts()||0);
 const allDraftMedia=()=>[...(propertyEditor?.draftContent()||[]),...(posterEditor?.draftContent()||[])];
@@ -42,6 +42,13 @@ function writeNavigation(replace=true,layer=''){
 function captureNavigation(rewrite=true){if(!navigationReady||navigationApplying)return;const snapshot=navigationSnapshot();navigationViews.set(navigationPosition,snapshot);sectionViews.set(active,snapshot);if(rewrite)writeNavigation(true,navigationEntry?.layer||'');}
 function canNavigate(){if(!allowed)return false;if(busy){message(uiLang==='ur'?'موجودہ اپ لوڈ یا کام مکمل ہونے دیں۔ آپ کا ایڈیٹر کھلا رہے گا۔':'Wait for the current upload or operation to finish. Your editor will stay open.',true);return false;}if(document.querySelector('[data-private-note-editor][data-dirty="true"]')){message(uiLang==='ur'?'اس حصے سے جانے سے پہلے نجی نوٹ محفوظ کریں یا Cancel دبائیں۔':'Save the private enquiry note or choose Cancel before leaving this section.',true);return false;}return true;}
 function beforeNavigation(){if(!canNavigate())return false;captureNavigation();saveRecovery();return true;}
+function reviewPendingRecovery(){
+ if(!recoveryCandidate)return false;
+ showRecovery();message(uiLang==='ur'?'نیا کام شروع کرنے سے پہلے محفوظ مسودہ بحال کریں، یا اسے ڈاؤن لوڈ کر کے ہٹانے کا انتخاب کریں۔':'Restore your saved draft before starting new work, or download it and choose Discard saved recovery.');
+ const box=$('#draft-recovery');if(box){const top=($('.top')?.getBoundingClientRect().height||0)+($('.publish-bar')?.getBoundingClientRect().height||0)+12;box.tabIndex=-1;window.scrollTo({top:Math.max(0,window.scrollY+box.getBoundingClientRect().top-top),behavior:'instant'});box.focus({preventScroll:true});}
+ return true;
+}
+function beforeEditorNavigation(){return !reviewPendingRecovery()&&beforeNavigation();}
 function updateNavigationControls(){const back=$('#admin-back'),overview=$('#admin-overview');if(!back||!overview)return;const atRoot=active==='overview'&&!editorView().editorKey&&!navigationEntry?.layer&&navigationPosition===0;back.disabled=!allowed||busy>0||atRoot;overview.disabled=!allowed||busy>0||(active==='overview'&&!navigationEntry?.layer);overview.setAttribute('aria-current',active==='overview'?'page':'false');}
 function initializeNavigation(){
  let hash='';try{hash=decodeURIComponent(location.hash.slice(1)).split('/')[0];}catch(_){}const previous=history.state?.jsaAdminNavigation,requested=knownSection(hash)?hash:'overview';
@@ -65,7 +72,46 @@ function editorNavigation(section,type='open'){
  const sameEditor=navigationEntry?.section===section&&navigationEntry?.view?.editorKey===target.editorKey;
  const replace=!!navigationEntry?.layer||(type==='open'&&!!navigationEntry?.view?.editorKey)||(sameEditor&&navigationEntry?.view?.step===target.step);
  writeNavigation(replace);render();if(sectionChanged)window.JSA_ADMIN_UI?.afterNavigate();
- requestAnimationFrame(()=>document.querySelector('#editor .property-editor-panel,#editor .catalogue-editor')?.scrollIntoView({block:'start',behavior:'instant'}));
+ positionEditorView(type);
+}
+function positionEditorView(type='open'){
+ const panel=document.querySelector('#editor .property-editor-panel,#editor .catalogue-editor');if(!panel)return;
+ /* Use one measured offset. scrollIntoView also applied the document's scroll
+    padding to the panel's scroll margin, moving the editor too far on Add. */
+ const target=type==='step'?(panel.querySelector('.property-steps')||panel):panel;
+ const top=($('.top')?.getBoundingClientRect().height||0)+($('.publish-bar')?.getBoundingClientRect().height||0)+12;
+ const y=Math.max(0,window.scrollY+target.getBoundingClientRect().top-top);
+ window.scrollTo({top:y,behavior:'instant'});
+ const focus=type==='step'?panel.querySelector('.property-steps [aria-pressed=true]'):panel;
+ if(focus){if(focus===panel)panel.tabIndex=-1;focus.focus({preventScroll:true});}
+}
+function editorListNavigation(){
+ if(!navigationReady||navigationApplying)return;
+ writeNavigation(false);render();
+ const panel=document.querySelector('#editor .property-list-panel');
+ if(panel){const top=($('.top')?.getBoundingClientRect().height||0)+($('.publish-bar')?.getBoundingClientRect().height||0)+12;window.scrollTo({top:Math.max(0,window.scrollY+panel.getBoundingClientRect().top-top),behavior:'instant'});}
+}
+function syncEditorActions(){
+ const bar=$('.publish-bar'),actions=bar?.querySelector(':scope > .actions');if(!actions)return;
+ let save=$('#quick-save-draft'),apply=$('#quick-apply-draft'),more=$('#editor-more-actions');
+ if(!save){
+  save=button('',()=>$('#editor [data-save-draft]')?.click());save.id='quick-save-draft';save.dataset.editorAction='save';
+  apply=button('',()=>$('#editor [data-apply-draft]')?.click());apply.id='quick-apply-draft';apply.dataset.editorAction='apply';
+  more=node('details','','editor-more-actions');more.id='editor-more-actions';const summary=node('summary');summary.append(node('span','⋯','editor-more-icon'));more.append(summary,node('div','','editor-more-menu'));
+  more.addEventListener('keydown',event=>{if(event.key==='Escape'&&more.open){event.preventDefault();event.stopPropagation();more.open=false;summary.focus({preventScroll:true});}});
+  document.addEventListener('pointerdown',event=>{if(more.open&&!more.contains(event.target))more.open=false;});
+  actions.prepend(save,apply);actions.append(more);
+ }
+ const sourceSave=$('#editor [data-save-draft]'),sourceApply=$('#editor [data-apply-draft]');
+ const editing=!!(editorView().editorKey&&sourceSave&&sourceApply);
+ bar.dataset.editing=String(editing);save.hidden=apply.hidden=more.hidden=!editing;more.open=false;
+ save.textContent=uiLang==='ur'?'مسودہ محفوظ':'Save draft';apply.textContent=uiLang==='ur'?'شامل کریں':'Apply';
+ save.title=uiLang==='ur'?'اسی ڈیوائس پر مسودہ محفوظ کریں؛ ابھی شائع نہیں ہوگا':'Save this draft on this device; it is not published';apply.title=sourceApply?.textContent||'';
+ more.querySelector('summary').setAttribute('aria-label',uiLang==='ur'?'مزید کام: دوبارہ لوڈ اور بیک اپ':'More actions: Reload and Backup');
+ const reload=$('#reload'),backup=$('#export');
+ if(editing)more.querySelector('.editor-more-menu').append(reload,backup);
+ else {actions.insertBefore(reload,$('#publish'));actions.insertBefore(backup,$('#publish'));}
+ save.disabled=busy>0||!!recoveryCandidate||!sourceSave;apply.disabled=busy>0||!!recoveryCandidate||!sourceApply||sourceApply.disabled;
 }
 function backToList(){
  if(!beforeNavigation())return;
@@ -103,12 +149,17 @@ function message(t,error=false){const e=$('#message');e.textContent=t;e.classNam
 function refreshChangeLabel(){$('#change-state').textContent=dirty?(uiLang==='ur'?'تبدیلیاں ابھی شائع نہیں ہوئیں':'Unpublished changes'):(uiLang==='ur'?'تبدیلیاں محفوظ ہیں':'All changes saved');}
 function changed(){dirty=true;$('#change-state').dataset.state='dirty';refreshChangeLabel();queueRecoverySave();}
 function markClean(){dirty=false;$('#change-state').dataset.state='saved';refreshChangeLabel();$('#save-state').textContent=stamp?'Saved: '+new Date(stamp).toLocaleString():'Not published yet';}
-function progress(delta){busy+=delta;$('#publish').disabled=busy>0;$('#reload').disabled=busy>0;document.querySelectorAll('[data-apply-draft]').forEach(button=>button.disabled=busy>0);updateNavigationControls();}
+function syncRecoveryLock(){
+ const pending=!!recoveryCandidate,editor=$('#editor');if(editor){editor.inert=pending;editor.dataset.recoveryPending=String(pending);}
+ $('#publish').disabled=busy>0||pending;$('#reload').disabled=busy>0;
+ document.querySelectorAll('[data-apply-draft],[data-save-draft],#quick-save-draft,#quick-apply-draft').forEach(item=>item.disabled=busy>0||pending);
+}
+function progress(delta){busy+=delta;syncRecoveryLock();updateNavigationControls();}
 async function task(fn){progress(1);try{return await fn()}catch(e){message(e.message||'Please try again.',true)}finally{progress(-1)}}
 function requireAdmin(){if(!allowed)throw Error('Please sign in as Main Admin.');}
 function previewUrl(url){return /^https?:/.test(url)?url:'../'+url;}
 function download(name,text,type='application/json'){const url=URL.createObjectURL(new Blob([text],{type})),a=node('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function saveDraftBackup(){download('JSA-local-drafts-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({version:1,scope:cfg.url,userId:cfg.adminId,savedAt:new Date().toISOString(),baseStamp:stamp,dirty,content,properties:propertyEditor?.snapshot(),posters:posterEditor?.snapshot(),catalogue:categoryEditor?.snapshot(),replacedImages:[...replacedImages]},null,2))}
+function saveDraftBackup(){const saved=recoveryCandidate||{version:1,scope:cfg.url,userId:cfg.adminId,savedAt:new Date().toISOString(),baseStamp:stamp,dirty,content,properties:propertyEditor?.snapshot(),posters:posterEditor?.snapshot(),catalogue:categoryEditor?.snapshot(),replacedImages:[...replacedImages]};download('JSA-local-drafts-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(saved,null,2));}
 function saveBackup(){download('JSA-content-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({version:1,content},null,2))}
 function queueRecoverySave(){if(!allowed)return;clearTimeout(recoveryTimer);recoveryTimer=setTimeout(saveRecovery,450);updateDraftStatus();}
 function updateDraftStatus(){const e=$('#draft-state');if(!e)return;const count=draftCount();e.textContent=recoveryCandidate?(uiLang==='ur'?'پرانے مسودے کا انتخاب کریں':'Review the saved draft below'):recoveryError?(uiLang==='ur'?'مقامی بیک اپ محفوظ نہیں ہوا':'Local recovery is not saved'):count?(uiLang==='ur'?count+' مقامی مسودے · پبلک نہیں':count+' local drafts · not public'):(uiLang==='ur'?'مسودے اسی ڈیوائس پر محفوظ ہوتے ہیں':'Draft recovery stays on this device');e.dataset.error=String(recoveryError);}
@@ -117,9 +168,11 @@ function saveRecovery(){
  try{const properties=propertyEditor?.snapshot()||{version:1,drafts:[]},posters=posterEditor?.snapshot()||{version:1,drafts:[]},catalogue=categoryEditor?.snapshot()||null;if(!dirty&&!draftCount())recoveryStore.clear();else recoveryStore.write({baseStamp:stamp,dirty,content,properties,posters,catalogue,replacedImages:[...replacedImages]});recoveryError=false;updateDraftStatus();return true}catch(error){recoveryError=true;updateDraftStatus();message('Local draft recovery could not be saved. Keep this page open and use Backup & restore → Download local drafts. / مقامی مسودہ محفوظ نہیں ہوا۔ صفحہ کھلا رکھیں اور بیک اپ میں مقامی مسودے ڈاؤن لوڈ کریں۔',true);return false}
 }
 function showRecovery(){
- const box=$('#draft-recovery');if(!box)return;box.replaceChildren();box.hidden=!recoveryCandidate;if(!recoveryCandidate)return;
+ syncRecoveryLock();const box=$('#draft-recovery');if(!box)return;box.replaceChildren();box.hidden=!recoveryCandidate;if(!recoveryCandidate)return;
  const item=recoveryCandidate,stale=item.baseStamp!==stamp;box.append(node('h2',uiLang==='ur'?'محفوظ مقامی مسودہ ملا ہے':'A saved draft is available'));
  box.append(node('p',stale?(uiLang==='ur'?'مسودے کے بعد ویب سائٹ اپ ڈیٹ ہوئی ہے۔ پرانی ویب سائٹ سیٹنگز خود بحال نہیں ہوں گی۔ مسودہ ڈاؤن لوڈ کریں یا صرف انفرادی مسودے واپس لائیں۔':'The website changed after this draft. Old website settings will not replace the newer version. Download the draft or recover only its individual listing and poster drafts.'):(uiLang==='ur'?'بحال کرنے سے پہلے محفوظ وقت دیکھیں۔ یہ مسودہ ابھی پبلک نہیں ہے۔':'Review the saved time before restoring. This draft is not public.')));
+ const properties=item.properties?.drafts?.length||0,posters=item.posters?.drafts?.length||0;
+ box.append(node('p',uiLang==='ur'?`${properties} پراپرٹی مسودے · ${posters} پوسٹر مسودے۔ ترمیم شروع کرنے سے پہلے نیچے محفوظ کام کے بارے میں انتخاب کریں۔`:`${properties} property drafts · ${posters} poster drafts. Choose how to handle this saved work before editing.`, 'draft-recovery-summary'));
  box.append(node('small',new Date(item.savedAt).toLocaleString()));const actions=node('div','','actions');
  if(!stale)actions.append(button(uiLang==='ur'?'مسودہ بحال کریں':'Restore draft',()=>{try{content=M.normalize(clone(item.content));restoreEditors(item);replacedImages.clear();for(const url of item.replacedImages||[])if(typeof url==='string')replacedImages.add(url);dirty=!!item.dirty;recoveryCandidate=null;if(dirty)changed();else markClean();render();showRecovery();saveRecovery();message('Draft restored. Review before publishing. / مسودہ بحال ہے؛ شائع کرنے سے پہلے جائزہ لیں۔')}catch(error){message(error.message,true)}},'primary'));
  else if(item.properties?.drafts?.length||item.posters?.drafts?.length||item.catalogue)actions.append(button(uiLang==='ur'?'صرف انفرادی مسودے بحال کریں':'Recover individual drafts only',()=>{restoreEditors(item);content.propertySettings.nextReference=Math.max(content.propertySettings.nextReference||1,item.content.propertySettings?.nextReference||1);recoveryCandidate=null;changed();navigateSection('properties',{view:propertyEditor?.getView()||{}});showRecovery();saveRecovery();},'primary'));
@@ -185,7 +238,7 @@ function render(){propertyEditor?.disposeView();renderNav();$('#section-title').
  else if(active==='labels'){
   const search=node('input','','search');search.placeholder='Search label / عنوان تلاش کریں';search.value=query;search.oninput=()=>{query=search.value;renderLabels()};const bar=node('div','','sticky-search');bar.append(search);ed.append(bar,node('div','','label-fields'));renderLabels();
  }else if(active==='inquiries')renderInquiries();else if(active==='backup')renderBackup();
- ed.dataset.editorActive=editorView().editorKey?'true':'false';window.JSA_ADMIN_UI?.afterRender();updateDraftStatus();updateNavigationControls();refreshChangeLabel();
+ ed.dataset.editorActive=editorView().editorKey?'true':'false';syncEditorActions();showRecovery();window.JSA_ADMIN_UI?.afterRender();updateDraftStatus();updateNavigationControls();refreshChangeLabel();
 }
 function renderAppearance(){
  const T=window.JSA_THEME,ed=$('#editor'),appearance=content.appearance;
@@ -444,18 +497,18 @@ async function renderInquiries(){const c=card('Private enquiry notes');c.append(
 }
 async function loadContent(){
  requireAdmin();const {data,error}=await client.from('jsa_content').select('content,updated_at').eq('id','website').maybeSingle();if(error)throw error;
- content=data?M.validate(M.normalize(data.content)):M.normalize(window.SITE_CONTENT);stamp=data?.updated_at||null;resetEditors();replacedImages.clear();if(data)window.JSA_BRANDING?.applyPublished(data.content);markClean();
+ content=data?M.validate(M.normalize(data.content)):M.normalize(window.SITE_CONTENT);publishedContent=data?clone(content):{gallery:[]};stamp=data?.updated_at||null;resetEditors();replacedImages.clear();if(data)window.JSA_BRANDING?.applyPublished(data.content);markClean();
  recoveryCandidate=null;try{const previous=recoveryStore?.read();if(previous&&(previous.dirty||previous.properties?.drafts?.length||previous.posters?.drafts?.length||previous.catalogue))recoveryCandidate=previous;}catch(error){recoveryError=true;message(error.message,true)}
  if(!navigationReady)initializeNavigation();else writeNavigation(true);render();showRecovery();updateDraftStatus();
 }
 function showPublishError(error){const box=$('#publish-errors');box.replaceChildren();box.hidden=false;box.setAttribute('role','alert');box.append(node('strong',uiLang==='ur'?'شائع نہیں ہو سکا':'Changes were not published'),node('p',error.message));const target=/office/i.test(error.message)?'office':/appearance|font|colour|color/i.test(error.message)?'appearance':/property|photo|JEA-/i.test(error.message)?'properties':'';if(target)box.append(button(uiLang==='ur'?'متعلقہ حصہ کھولیں':'Open the affected section',()=>navigateSection(target)));box.append(button(uiLang==='ur'?'بند کریں':'Dismiss',()=>box.hidden=true));box.focus();box.scrollIntoView?.({block:'nearest'});}
 async function publish(){
- requireAdmin();$('#publish-errors').hidden=true;
+ requireAdmin();if(reviewPendingRecovery())return;$('#publish-errors').hidden=true;
  try{M.validate(content);}catch(error){showPublishError(error);return;}
  const payload={id:'website',content:clone(content),updated_at:new Date().toISOString()};let result;
  if(stamp)result=await client.from('jsa_content').update(payload).eq('id','website').eq('updated_at',stamp).select('updated_at');else result=await client.from('jsa_content').insert(payload).select('updated_at');
  if(result.error){showPublishError(result.error);return;}if(result.data.length!==1){showPublishError(new Error('Another tab changed the website. Download your draft/backup, then Reload before publishing. / دوسری جگہ ویب سائٹ اپ ڈیٹ ہوئی ہے۔ مسودہ محفوظ کریں اور دوبارہ لوڈ کریں۔'));return;}
- stamp=result.data[0].updated_at;window.JSA_BRANDING?.applyPublished(payload.content);let cleaning={deleted:0,kept:0,failed:0};if(replacedImages.size)cleaning=await cleanReplacedImages(stamp);
+ stamp=result.data[0].updated_at;publishedContent=clone(payload.content);propertyEditor?.refreshStatus?.();window.JSA_BRANDING?.applyPublished(payload.content);let cleaning={deleted:0,kept:0,failed:0};if(replacedImages.size)cleaning=await cleanReplacedImages(stamp);
  if(JSON.stringify(content)===JSON.stringify(payload.content)){markClean();message('Published. '+cleaning.deleted+' replaced image(s) removed; '+(cleaning.kept+cleaning.failed)+' kept or pending. Local drafts are not published. / تبدیلیاں شائع ہیں؛ مقامی پراپرٹی مسودے پبلک نہیں ہوئے۔');}else{changed();message('The submitted version is published. Your newer changes are still unpublished.');}
  saveRecovery();
 }
@@ -466,7 +519,7 @@ async function enter(){
  try{const {data,error}=await client.auth.getUser();if(error)throw error;if(data.user?.id!==cfg.adminId){await client.auth.signOut();throw Error('This account is not the Main Admin.');}allowed=true;try{recoveryStore=window.JSA_DRAFT_STORE?.create({storage:localStorage,scope:cfg.url,userId:data.user.id});}catch(error){recoveryError=true;message('Local draft storage is unavailable. Download backups before leaving.',true)}await loadContent();setAdminLoading(false);$('#login-panel').hidden=true;$('#workspace').hidden=false;$('#logout').hidden=false;$('#admin-home-link').href='#overview';window.JSA_ADMIN_UI?.setAuthenticated(true);updateNavigationControls();}
  catch(error){allowed=false;setAdminLoading(false);$('#workspace').hidden=true;$('#login-panel').hidden=false;$('#logout').hidden=true;window.JSA_ADMIN_UI?.setAuthenticated(false);throw error;}
 }
-function locked(){saveRecovery();allowed=false;navigationReady=false;navigationEntry=null;navigationViews.clear();sectionViews.clear();content=M.normalize(window.SITE_CONTENT);stamp=null;dirty=false;replacedImages.clear();resetEditors();recoveryCandidate=null;recoveryStore=null;clearTimeout(recoveryTimer);$('#editor').replaceChildren();$('#workspace').hidden=true;$('#logout').hidden=true;setAdminLoading(false);$('#login-panel').hidden=false;$('#admin-home-link').href='../index.html';window.JSA_ADMIN_UI?.setAuthenticated(false);window.JSA_BRANDING?.refresh();}
+function locked(){saveRecovery();allowed=false;navigationReady=false;navigationEntry=null;navigationViews.clear();sectionViews.clear();content=M.normalize(window.SITE_CONTENT);publishedContent=null;stamp=null;dirty=false;replacedImages.clear();resetEditors();recoveryCandidate=null;recoveryStore=null;clearTimeout(recoveryTimer);$('#editor').replaceChildren();$('#workspace').hidden=true;$('#logout').hidden=true;setAdminLoading(false);$('#login-panel').hidden=false;$('#admin-home-link').href='../index.html';window.JSA_ADMIN_UI?.setAuthenticated(false);window.JSA_BRANDING?.refresh();}
 $('#login-form').onsubmit=e=>{e.preventDefault();task(async()=>{if(!client)throw Error('Admin files did not load. Refresh or check the SDK file.');$('#login-button').disabled=true;try{const {error}=await client.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#password').value});$('#password').value='';if(error)throw error;await enter();}finally{$('#login-button').disabled=false}})};
 $('#logout').onclick=()=>{if(!canNavigate())return;task(async()=>{if((dirty||draftCount())&&!confirm('Sign out? Unpublished edits stay in local recovery on this device. / سائن آؤٹ کریں؟ غیر شائع شدہ کام اسی ڈیوائس پر مسودے میں رہے گا۔'))return;saveRecovery();const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;locked()});};
 $('#publish').onclick=()=>task(publish);$('#export').onclick=saveBackup;$('#reload').onclick=()=>{if(!canNavigate())return;if(!dirty||confirm('Reload published content? Your current edits can be recovered from the local draft. / شائع شدہ مواد دوبارہ لوڈ کریں؟ موجودہ تبدیلیاں مقامی مسودے سے بحال ہو سکتی ہیں۔')){saveRecovery();task(loadContent)}};
