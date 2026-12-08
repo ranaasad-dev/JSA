@@ -17,9 +17,10 @@
     portrait: 1200,
     hero: 2000,
     photo: 2000,
-    poster: 2000
+    poster: 2000,
+    thumbnail: 560
   }).map(([name, maxEdge]) => [name, Object.freeze({maxEdge, quality: .88})])));
-  const presetPriority = ['icon', 'logo', 'portrait', 'hero', 'photo', 'poster'];
+  const presetPriority = ['icon', 'logo', 'thumbnail', 'portrait', 'hero', 'photo', 'poster'];
   const own = (value, key) => !!value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, key);
   const at = (value, key) => own(value, key) ? value[key] : undefined;
 
@@ -61,18 +62,37 @@
         if (!own(photos, photoIndex)) return;
         const path = ['gallery', index, 'photos', photoIndex];
         if (typeof photo === 'string') add(photos, photoIndex, path);
-        else add(photo, 'src', [...path, 'src']);
+        else { add(photo, 'src', [...path, 'src']); add(photo, 'thumbnail', [...path, 'thumbnail']); }
       });
     });
+    for (const [collection, pathPrefix] of [
+      [at(content, 'advertisements'), ['advertisements']],
+      [at(at(content, 'profileGallery'), 'posts'), ['profileGallery', 'posts']]
+    ]) {
+      if (!Array.isArray(collection)) continue;
+      collection.forEach((post, index) => {
+        if (!own(collection, index)) return;
+        add(post, 'src', [...pathPrefix, index, 'src']);
+        const photos = at(post, 'photos');
+        if (!Array.isArray(photos)) return;
+        photos.forEach((photo, photoIndex) => {
+          if (!own(photos, photoIndex)) return;
+          const path = [...pathPrefix, index, 'photos', photoIndex];
+          if (typeof photo === 'string') add(photos, photoIndex, path);
+          else { add(photo, 'src', [...path, 'src']); add(photo, 'thumbnail', [...path, 'thumbnail']); }
+        });
+      });
+    }
   }
 
   function presetForPath(path) {
     if (!Array.isArray(path)) return 'photo';
+    if (path[path.length - 1] === 'thumbnail') return 'thumbnail';
     if (path.length === 1 && path[0] === 'logo') return 'logo';
     if (path[0] === 'remembrance' && path[1] === 'icon') return 'icon';
     if ((path.length === 1 && path[0] === 'portrait') || (path[0] === 'remembrance' && path[1] === 'image') || (path[0] === 'developer' && path[1] === 'card' && path[2] === 'image')) return 'portrait';
     if (path.length === 1 && path[0] === 'heroImage') return 'hero';
-    if ((path.length === 1 && path[0] === 'poster') || path[0] === 'gallery') return 'poster';
+    if ((path.length === 1 && path[0] === 'poster') || ['gallery', 'advertisements', 'profileGallery'].includes(path[0])) return 'poster';
     return 'photo';
   }
 
@@ -172,5 +192,31 @@
     }
   }
 
-  return Object.freeze({presets, localImagePath, presetForPath, collectBundledImages, replaceBundledImages, prepareImage});
+  async function preparePropertyImage(file) {
+    // The large version preserves poster text. A separate thumbnail is used only
+    // in result cards; both files are uploaded only after preparation succeeds.
+    const full = await prepareImage(file, 'poster');
+    const thumbnail = await prepareImage(full.blob, 'thumbnail');
+    return {full, thumbnail};
+  }
+
+  function collectImages(content) {
+    const images = new Map();
+    eachImageField(content, (_parent, _key, value, field) => {
+      if (value && (localImagePath(value) || uploadedUrl(value))) {
+        if (!images.has(value)) images.set(value, {src:value, fields:[]});
+        images.get(value).fields.push(field);
+      }
+    });
+    return [...images.values()];
+  }
+  function replaceImages(content, mapping) {
+    const replacements = mapping instanceof Map ? mapping : new Map(Object.entries(mapping || {}));
+    for (const target of replacements.values()) if (!uploadedUrl(target)) throw Error('Use confirmed HTTPS image URLs.');
+    let count = 0;
+    eachImageField(content, (parent,key,value) => {if (replacements.has(value)) {parent[key]=replacements.get(value);count++;}});
+    return count;
+  }
+
+  return Object.freeze({presets, localImagePath, presetForPath, collectBundledImages, replaceBundledImages, prepareImage, preparePropertyImage, collectImages, replaceImages});
 });

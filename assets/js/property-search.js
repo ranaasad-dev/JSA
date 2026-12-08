@@ -1,19 +1,22 @@
 /*
- * Property search uses explicit, owner-entered numbers only.
- * pricePkr is the total asking price in PKR. Land units are never converted.
- * Existing demand/size text remains searchable but is not parsed as a number.
+ * Search uses recorded numbers and the explicit property-details conversion rules.
+ * Legacy text is searchable but never guessed into a numeric price or area.
+ * Unknown Marla conventions and periodic rent amounts never become sale totals.
  */
 (function (root, factory) {
   'use strict';
-  const api = factory();
+  const nodeDetails = typeof module === 'object' && module.exports ? require('./property-details.js') : null;
+  const api = factory(() => nodeDetails || root?.JSA_PROPERTY_DETAILS, () => root?.JSA_LOCATIONS);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.JSA_PROPERTY_SEARCH = api;
-})(typeof window !== 'undefined' ? window : null, function () {
+})(typeof window !== 'undefined' ? window : null, function (getDetails, getLocations) {
   'use strict';
 
   const units = ['acre', 'kanal', 'marla', 'sqft', 'sqm'];
   const sorts = ['default', 'updated_desc', 'price_asc', 'price_desc', 'area_asc', 'area_desc'];
   const bounds = ['minPrice', 'maxPrice', 'minArea', 'maxArea'];
+  const priceBases = ['total', 'acre', 'kanal', 'marla', 'month', 'year'];
+  const transactions = ['sale', 'rent', 'lease'];
   const numericText = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
   const groupedNumericText = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
 
@@ -26,6 +29,10 @@
   function choice(value) {
     const normalized = text(value);
     return normalized === 'all' ? '' : normalized;
+  }
+
+  function searchText(value) {
+    return getDetails()?.normalizeText(value) ?? text(value);
   }
 
   function bound(value) {
@@ -51,15 +58,20 @@
   /*
    * errors is an array of stable keys for the English/Urdu interface:
    * minPrice, maxPrice, priceRange, minArea, maxArea, areaRange,
-   * landUnit, status, sort, areaSortUnit.
+   * landUnit, status, sort, areaSortUnit, transaction, priceBasis.
    * Invalid numeric bounds stay NaN so ignoring errors cannot broaden a search.
    */
   function normalizeCriteria(raw) {
     raw = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const criteria = {
-      query: text(raw.query),
+      query: searchText(raw.query),
       category: choice(raw.category),
       status: choice(raw.status),
+      transaction: choice(raw.transaction),
+      priceBasis: choice(raw.priceBasis) || 'total',
+      cityId: choice(raw.cityId),
+      city: choice(raw.city),
+      locality: searchText(raw.locality),
       minPrice: bound(raw.minPrice),
       maxPrice: bound(raw.maxPrice),
       minArea: bound(raw.minArea),
@@ -80,6 +92,8 @@
     const hasAreaBounds = criteria.minArea !== null || criteria.maxArea !== null;
     if ((criteria.landUnit || hasAreaBounds) && !units.includes(criteria.landUnit)) errors.push('landUnit');
     if (criteria.status && !['available', 'sold'].includes(criteria.status)) errors.push('status');
+    if (criteria.transaction && !transactions.includes(criteria.transaction)) errors.push('transaction');
+    if (!priceBases.includes(criteria.priceBasis)) errors.push('priceBasis');
     if (!sorts.includes(criteria.sort)) errors.push('sort');
     if ((criteria.sort === 'area_asc' || criteria.sort === 'area_desc') && !units.includes(criteria.landUnit)) {
       errors.push('areaSortUnit');
@@ -92,9 +106,10 @@
   }
 
   function inRange(value, minimum, maximum) {
+    const tolerance = bound => Number.EPSILON * 8 * Math.max(1, Math.abs(value), Math.abs(bound || 0));
     return value !== null &&
-      (minimum === null || value >= minimum) &&
-      (maximum === null || value <= maximum);
+      (minimum === null || value >= minimum - tolerance(minimum)) &&
+      (maximum === null || value <= maximum + tolerance(maximum));
   }
 
   function bilingual(value) {
@@ -103,8 +118,9 @@
     return [value.en, value.ur].filter(part => typeof part === 'string').join(' ');
   }
 
-  function searchableText(property) {
-    return text([
+  function searchableText(property, options) {
+    if (getDetails()) return getDetails().propertyText(property, options);
+    return searchText([
       property.id,
       bilingual(property.caption),
       bilingual(property.area),
@@ -118,27 +134,66 @@
     ].filter(value => value !== null && value !== undefined).join(' '));
   }
 
-  function matchNormalized(property, criteria) {
+  function priceValue(property, basis) {
+    if (getDetails()) return getDetails().priceFor(property, basis);
+    // A legacy standalone script can still display/search saved totals safely.
+    return basis === 'total' && !['month', 'year'].includes(property.priceBasis) ? positiveNumber(property.pricePkr) : null;
+  }
+
+  function areaValue(property, unit) {
+    return getDetails() ? getDetails().areaIn(property, unit) : property.landUnit === unit ? positiveNumber(property.landArea) : null;
+  }
+
+  function containsWords(haystack, needle, aliases = false) {
+    return searchText(needle).split(' ').filter(Boolean).every(word => {
+      const variants = aliases && getDetails() ? getDetails().keywordVariants(word) : [word];
+      return variants.some(variant => haystack.includes(variant));
+    });
+  }
+
+  function cityMatches(property, criteria, options) {
+    if (!criteria.cityId && !criteria.city) return true;
+    const selected = criteria.cityId || criteria.city;
+    const location = property.location && typeof property.location === 'object' ? property.location : {};
+    const savedId = searchText(location.cityId);
+    const known = getLocations()?.find?.(selected, options?.content || {});
+    const names = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? [value.en, value.ur] : [];
+    const candidates = [selected, criteria.city, known?.id, ...names(known?.city), ...names(known?.name), ...(Array.isArray(known?.aliases) ? known.aliases : [])]
+      .map(searchText).filter(Boolean);
+    if (savedId && candidates.includes(savedId)) return true;
+    const savedCity = names(location.city).map(searchText).filter(Boolean);
+    if (savedCity.some(city => candidates.includes(city))) return true;
+    // A known different structured city must not match a stray word in a description.
+    if (savedId || savedCity.length) return false;
+    const legacyLocation = searchText(bilingual(property.area));
+    return candidates.some(candidate => containsWords(legacyLocation, candidate));
+  }
+
+  function matchNormalized(property, criteria, options = {}) {
     if (!property || typeof property !== 'object' || Array.isArray(property)) return false;
+    if (property.draft === true || property.isDraft === true || property.publicationStatus === 'draft' || property.visibility === 'draft' || property.status === 'draft') return false;
     if (criteria.category && text(property.category) !== criteria.category) return false;
     if (criteria.status && text(property.status) !== criteria.status) return false;
-    if (criteria.landUnit && text(property.landUnit) !== criteria.landUnit) return false;
+    if (criteria.transaction && (property.transaction === undefined ? 'sale' : property.transaction) !== criteria.transaction) return false;
+    if (!cityMatches(property, criteria, options)) return false;
+    if (criteria.locality && !containsWords(searchText([bilingual(property.location?.locality), bilingual(property.area)].join(' ')), criteria.locality)) return false;
+    if (criteria.landUnit && text(property.landUnit) !== criteria.landUnit && areaValue(property, criteria.landUnit) === null) return false;
+    if (criteria.priceBasis !== 'total' && priceValue(property, criteria.priceBasis) === null) return false;
     if (criteria.minPrice !== null || criteria.maxPrice !== null) {
-      if (!inRange(positiveNumber(property.pricePkr), criteria.minPrice, criteria.maxPrice)) return false;
+      if (!inRange(priceValue(property, criteria.priceBasis), criteria.minPrice, criteria.maxPrice)) return false;
     }
     if (criteria.minArea !== null || criteria.maxArea !== null) {
-      if (!inRange(positiveNumber(property.landArea), criteria.minArea, criteria.maxArea)) return false;
+      if (!inRange(areaValue(property, criteria.landUnit), criteria.minArea, criteria.maxArea)) return false;
     }
     if (criteria.query) {
-      const haystack = searchableText(property);
-      if (!criteria.query.split(' ').every(word => haystack.includes(word))) return false;
+      if (!containsWords(searchableText(property, options), criteria.query, true)) return false;
     }
     return true;
   }
 
-  function matches(property, rawCriteria) {
+  function matches(property, rawCriteria, options = {}) {
     const normalized = normalizeCriteria(rawCriteria);
-    return normalized.errors.length === 0 && matchNormalized(property, normalized.criteria);
+    return normalized.errors.length === 0 && matchNormalized(property, normalized.criteria, options);
   }
 
   function updatedDate(value) {
@@ -149,14 +204,15 @@
     return new Date(stamp).toISOString().slice(0, 10) === value ? stamp : null;
   }
 
-  function sortProperties(properties, sort) {
+  function sortProperties(properties, criteria) {
+    const sort = criteria.sort;
     if (sort === 'default') return properties.slice();
     const descending = sort === 'updated_desc' || sort.endsWith('_desc');
     const key = sort === 'updated_desc'
       ? property => updatedDate(property.updated)
       : sort.startsWith('price_')
-        ? property => positiveNumber(property.pricePkr)
-        : property => positiveNumber(property.landArea);
+        ? property => priceValue(property, criteria.priceBasis)
+        : property => areaValue(property, criteria.landUnit);
     return properties.map((property, index) => ({ property, index, value: key(property) }))
       .sort((left, right) => {
         if (left.value === null && right.value !== null) return 1;
@@ -168,13 +224,13 @@
       .map(entry => entry.property);
   }
 
-  function filter(properties, rawCriteria) {
+  function filter(properties, rawCriteria, options = {}) {
     if (!Array.isArray(properties)) return [];
     const normalized = normalizeCriteria(rawCriteria);
     if (normalized.errors.length) return [];
     return sortProperties(
-      properties.filter(property => matchNormalized(property, normalized.criteria)),
-      normalized.criteria.sort
+      properties.filter(property => matchNormalized(property, normalized.criteria, options)),
+      normalized.criteria
     );
   }
 

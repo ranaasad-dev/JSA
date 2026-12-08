@@ -6,16 +6,31 @@
   <meta name="robots" content="noindex,nofollow">
   <title>JSA · Admin Studio</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="admin.css?v=20261206-public-site-button">
+  <link rel="stylesheet" href="admin.css?v=20261208-complete">
+  <link rel="stylesheet" href="../assets/css/location-options.css?v=20261208-complete">
+  <link rel="stylesheet" href="../assets/css/feedback.css?v=20261208-complete">
+  <link rel="stylesheet" href="../assets/css/engagement.css?v=20261208-complete">
   <script defer src="../assets/js/supabase-config.js"></script>
-  <script defer src="../assets/js/branding.js?v=20261205-online-brand"></script>
+  <script defer src="../assets/js/branding.js?v=20261208-complete"></script>
   <script defer src="../assets/vendor/supabase.js"></script>
   <script defer src="../assets/js/site-content.js"></script>
-  <script defer src="../assets/js/feature-controls.js?v=20261206-feature-controls"></script>
-  <script defer src="../assets/js/public-theme.js?v=20261206-public-palettes"></script><script defer src="../assets/js/content-model.js?v=20261206-public-palettes"></script>
-  <script defer src="../assets/js/media-tools.js?v=20261205-online-brand"></script>
-  <script defer src="admin-shell.js?v=20261206-feature-controls"></script>
-  <script defer src="admin.js?v=20261206-public-palettes"></script>
+  <script defer src="../assets/js/feature-controls.js?v=20261208-complete"></script>
+  <script defer src="../assets/js/public-theme.js?v=20261208-complete"></script>
+  <script defer src="../assets/js/property-details.js?v=20261208-complete"></script>
+  <script defer src="../assets/js/category-model.js?v=20261208-complete"></script>
+  <script defer src="../assets/js/content-model.js?v=20261208-complete"></script>
+  <script defer src="../assets/js/media-tools.js?v=20261208-complete"></script>
+  <script defer src="../assets/js/location-options.js?v=20261208-complete"></script>
+  <script defer src="../assets/js/archive-tools.js?v=20261208-complete"></script>
+  <script defer src="draft-store.js?v=20261208-complete"></script>
+  <script defer src="property-editor.js?v=20261208-complete"></script>
+  <script defer src="category-admin.js?v=20261208-complete"></script>
+  <script defer src="poster-admin.js?v=20261208-complete"></script>
+  <script defer src="feedback-admin.js?v=20261208-complete"></script>
+  <script defer src="analytics-admin.js?v=20261208-complete"></script>
+  <script defer src="backup-tools.js?v=20261208-complete"></script>
+  <script defer src="admin-shell.js?v=20261208-complete"></script>
+  <script defer src="admin.js?v=20261208-complete"></script>
 </head>
 <body>
   <a class="skip-link" href="#editor" hidden>Skip to editor</a>
@@ -93,6 +108,9 @@
           <button class="primary" id="publish" type="button">Publish changes</button>
         </div>
       </div>
+      <p id="draft-state" class="draft-status" role="status" aria-live="polite"></p>
+      <section id="draft-recovery" class="card draft-recovery" hidden></section>
+      <section id="publish-errors" class="card publish-errors" tabindex="-1" hidden></section>
       <section id="editor" tabindex="-1" aria-labelledby="section-title"></section>
     </main>
   </div>

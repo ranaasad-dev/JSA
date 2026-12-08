@@ -1,0 +1,20 @@
+/* Compact, accessible mobile navigation shared by every public page. */
+:where(button,a,input,select,textarea):focus-visible{outline:3px solid var(--focus,var(--gold));outline-offset:3px}
+@media(max-width:700px){
+ .nav.wrap{width:calc(100% - 28px);position:relative;gap:8px;min-height:0;padding-block:10px;align-items:center}
+ .nav .brand{min-width:0;flex:1 1 calc(100% - 60px);gap:9px;margin:0;order:0}
+ .nav .brand img{width:44px;height:44px;flex:none}
+ .nav .brand span{max-width:230px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+ html[lang=ur] .nav .brand span{font-size:14px;line-height:2.1}
+ html[data-menu-layout] .nav .menu-toggle{display:grid;place-items:center;order:1;flex:0 0 44px;width:44px;height:44px}
+ .nav .controls{width:100%;flex-basis:100%;display:flex;align-items:center;justify-content:flex-end;margin:0;gap:7px;order:2}
+ .nav .controls .owner-nav{width:42px;height:42px;margin-inline-end:auto}
+ .nav .controls button{min-height:42px;padding:5px 12px;font-size:12px;line-height:1.7}
+ html[lang=ur] .nav .controls button{font-size:12px;line-height:2}
+ html[data-menu-layout] .nav #main-navigation{display:none;position:absolute;z-index:42;top:calc(100% + 2px);inset-inline-end:0;order:3;width:min(320px,calc(100vw - 28px));max-height:calc(100dvh - 190px);overflow:auto;padding:12px;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 12px 35px #001a3330}
+ html[data-menu-layout][data-menu-open=true] .nav #main-navigation{display:flex}
+ html[data-menu-layout] .nav #main-navigation a,html[data-menu-layout] .nav #main-navigation .memorial-nav{display:flex;align-items:center;min-height:44px;padding:9px 12px;gap:10px;font-size:14px;text-align:start}
+ .nav #main-navigation .memorial-nav span{max-width:none}
+ .announcement{padding-inline:14px;font-size:12px}
+ .announcement .ticker-heading{font-size:11px}
+}

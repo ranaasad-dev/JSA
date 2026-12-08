@@ -39,7 +39,7 @@
       ?text('The website is temporarily paused. Please visit again later.','ویب سائٹ عارضی طور پر بند ہے۔ براہِ کرم کچھ دیر بعد دوبارہ دیکھیں۔')
       :text('You can use the available pages and contact options below.','نیچے موجود دستیاب صفحات اور رابطے کے طریقے استعمال کر سکتے ہیں۔');
     const links=document.getElementById('unavailable-links');links.replaceChildren();
-    for(const [id,url,en,ur] of [['home','index.html','Home','ہوم'],['gallery','gallery.html','Properties','پراپرٹیز'],['owner','owner.html','Owner profile','مالک کا تعارف'],['contact','contact.html','Contact','رابطہ'],['office','office.html','Our office','ہمارا دفتر']]) {
+    for(const [id,url,en,ur] of [['home','index.html','Home','ہوم'],['gallery','gallery.html','Properties','پراپرٹیز'],['advertisements','advertisements.html','Advertisements','اشتہارات'],['owner','owner.html','Owner profile','مالک کا تعارف'],['contact','contact.html','Contact','رابطہ'],['office','office.html','Our office','ہمارا دفتر']]) {
       if(!features.pageEnabled(content,id)) continue;
       const a=document.createElement('a');a.href=url;a.className='button';a.textContent=text(en,ur);links.append(a);
     }
@@ -84,6 +84,7 @@
       document.getElementById('menu-toggle')?.setAttribute('aria-expanded','false');
     }
     if(blocked||!features.enabled(content,'posterViewer')) closeDialog('lightbox');
+    if(blocked||(document.body.dataset.page==='owner'&&!features.enabled(content,'profileGalleryViewer'))||(document.body.dataset.page==='advertisements'&&!features.enabled(content,'advertisementViewer'))) closeDialog('poster-collection-viewer');
     if(!features.enabled(content,'ownerShortcut')) closeDialog('owner-dialog');
     if(!features.enabled(content,'developer')){
       closeDialog('ajtech-dialog');

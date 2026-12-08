@@ -1,0 +1,51 @@
+/* One comfortable column on a phone; artwork keeps its original proportions. */
+.poster-collection-section{padding-block:28px 80px}
+.poster-collection-heading{font-size:clamp(26px,3.8vw,40px);margin-bottom:12px}
+.poster-collection-intro{font-size:15px;max-width:680px;line-height:1.8;margin-bottom:24px}
+.poster-collection-tools{position:sticky;top:var(--public-header-height,96px);z-index:24;padding:10px 0;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:16px}
+.poster-collection-search{display:flex;gap:8px;align-items:center;max-width:760px}
+.poster-collection-search input,.poster-album-select,.collection-link-fallback{min-width:0;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:15px}
+.poster-collection-search input::placeholder{color:var(--muted);opacity:1}
+.poster-collection-search button,.poster-secondary-action,.poster-collection-more,.collection-view-zoom,.collection-view-copy{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:center}
+.poster-collection-search button[type=submit]{background:var(--navy);color:var(--on-brand,#fff);border-color:var(--navy)}
+.poster-album-control{display:flex;align-items:center;gap:12px;max-width:420px;font-size:14px;font-weight:700}
+.poster-collection-status{font-size:13px;margin:0 0 16px;scroll-margin-top:calc(var(--public-header-height,96px) + 100px)}
+.poster-collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
+.poster-collection-card{min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);color:var(--text)}
+.poster-collection-open{width:100%;display:block;padding:0;border:0;background:var(--image-surface,var(--bg));color:var(--text)}
+button.poster-collection-open{cursor:zoom-in}
+.poster-collection-open img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain}
+.poster-collection-caption{padding:16px}
+.poster-collection-caption h3{font-size:19px;line-height:1.5;overflow-wrap:anywhere;margin-bottom:10px}
+.poster-caption-summary{font-size:14px;line-height:1.8;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.poster-album-badge{display:inline-block;padding:3px 9px;margin-bottom:10px;border:1px solid var(--line);border-radius:20px;color:var(--text);background:var(--bg);font-size:12px}
+.poster-collection-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.poster-collection-actions>*{flex:1 1 auto}
+.poster-collection-actions .property-enquiry{margin:0;min-height:44px;font-size:14px;flex-basis:100%}
+.poster-linked-unavailable{font-size:12px;color:var(--muted);flex-basis:100%}
+.poster-collection-empty,.poster-collection-notice{padding:24px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:15px;margin-bottom:20px}
+.poster-collection-notice{border-color:var(--border-strong,var(--gold))}
+.poster-collection-more{margin:24px auto 0;display:flex;min-width:200px}
+#poster-collection-viewer{width:min(1020px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);border:1px solid var(--line);border-radius:12px;padding:0;overflow:auto;overscroll-behavior:contain;background:var(--card);color:var(--text)}
+#poster-collection-viewer::backdrop{background:#031319df}
+.collection-view-header{position:sticky;top:0;z-index:4;display:flex;gap:16px;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.collection-view-title{font-size:20px;line-height:1.5;overflow-wrap:anywhere;margin:0;min-width:0}
+.collection-view-close{flex:0 0 44px;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--navy);color:var(--on-brand,#fff);font-size:27px;cursor:pointer}
+.collection-view-body{padding:16px}
+.collection-view-stage{overflow:auto;max-height:65dvh;background:var(--image-surface,var(--bg));border-radius:7px;touch-action:pan-x pan-y pinch-zoom}
+.collection-view-stage img{display:block;width:100%;height:auto;max-height:65dvh;object-fit:contain}
+.collection-view-stage.is-zoomed img{width:200%;min-width:200%;max-width:none;max-height:none;height:auto;object-fit:contain}
+.collection-view-navigation{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px}
+.collection-view-navigation button{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.collection-view-navigation button:disabled{opacity:.45;cursor:default}
+.collection-view-count{font:600 13px Arial,sans-serif;direction:ltr}
+.collection-view-caption{margin-top:18px;font-size:15px;line-height:1.9;white-space:pre-line;overflow-wrap:anywhere}
+.collection-view-actions,.collection-view-utility{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.collection-view-actions .property-enquiry{margin:0;min-height:44px}
+.collection-view-message{font-size:13px;line-height:1.7;margin-top:12px}
+.collection-view-message:empty{display:none}
+html[lang=ur] .poster-collection-heading{font-size:clamp(25px,3vw,34px);line-height:2}
+html[lang=ur] .poster-collection-caption h3,html[lang=ur] .collection-view-title{line-height:2.1}
+html[lang=ur] .poster-collection-search input,html[lang=ur] .poster-album-select,html[lang=ur] .poster-collection-search button,html[lang=ur] .poster-caption-summary,html[lang=ur] .collection-view-caption{line-height:2.2}
+@media(max-width:700px){.poster-collection-section.wrap{width:calc(100% - 28px)}.poster-collection-grid{grid-template-columns:1fr;gap:20px}.poster-collection-section{padding-top:24px}.poster-collection-search input{font-size:16px}.poster-collection-search button{padding-inline:11px;flex-shrink:0}.poster-collection-caption{padding:14px}.poster-collection-caption h3{font-size:18px}.collection-view-header{padding:8px 12px}.collection-view-title{font-size:18px}#poster-collection-viewer{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}.collection-view-body{padding:12px}.collection-view-stage,.collection-view-stage img{max-height:60dvh}.collection-view-stage.is-zoomed img{max-height:none}.poster-collection-intro{font-size:14px}}
+@media(max-width:370px){.poster-collection-search{flex-wrap:wrap}.poster-collection-search input{flex-basis:100%}.poster-collection-search button{flex:1}.poster-collection-tools{position:static}}

@@ -21,6 +21,10 @@
     home: ['M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7'],
     properties: ['M4 21V5h10v16M14 10h6v11M2 21h20M8 8h2M8 12h2M8 16h2M17 14h1M17 18h1'],
     media: ['M3 3h18v18H3zM3 16l5-5 5 5 3-3 5 5M8 7h.01'],
+    advertisements: ['M3 8v8h4l12 4V4L7 8H3M7 16l2 5h4l-2-4M22 8v8'],
+    'profile-gallery': ['M3 7h14v14H3zM7 3h14v14M3 17l4-4 4 4 2-2 4 4M7 11h.01'],
+    feedback: ['M21 11a9 9 0 0 1-9 9H5l-3 2 1-6A9 9 0 1 1 21 11M8 10h8M8 14h5'],
+    analytics: ['M4 3v18h17M8 17v-5M13 17V8M18 17V5'],
     brand: ['M20 21v-2a7 7 0 0 0-14 0v2', 'M17 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'],
     services: ['M3 8h18v13H3zM8 8V4h8v4M3 13h18M10 13v3h4v-3'],
     contact: ['M5 3h4l2 5-3 2a15 15 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2C9 21 3 15 3 5a2 2 0 0 1 2-2'],
@@ -43,13 +47,14 @@
     language: ['M3 5h12M9 3v2M5 5c0 6 6 9 9 10M13 5c0 6-6 9-10 10M14 21l4-11 4 11M15 18h6']
   };
   const groups = [
-    { id:'manage', en:'Daily workspace', ur:'روزمرہ کام', icon:'overview', items:['overview','controls','properties','media','inquiries'] },
-    { id:'business', en:'Business & pages', ur:'کاروبار اور صفحات', icon:'home', items:['brand','home','services','contact','office'] },
+    { id:'manage', en:'Daily workspace', ur:'روزمرہ کام', icon:'overview', items:['overview','controls','properties','advertisements','media','feedback','analytics','inquiries'] },
+    { id:'business', en:'Business & pages', ur:'کاروبار اور صفحات', icon:'home', items:['brand','profile-gallery','home','services','contact','office'] },
     { id:'connect', en:'Connect & share', ur:'رابطے اور مواد', icon:'social', items:['whatsapp-button','social','announcement','memorial','developer'] },
     { id:'settings', en:'Website settings', ur:'ویب سائٹ سیٹنگز', icon:'appearance', items:['categories','navigation','appearance','labels','seo','backup'] }
   ];
   const aliases = {
     overview:'dashboard summary home jaiza', controls:'website controls toggle switch features pages enable disable show hide on off band khol settings کنٹرول بند چالو صفحات فیچرز دکھائیں چھپائیں', properties:'property plot plots house land gallery poster price qeemat raqba location پراپرٹی پلاٹ مکان زمین پوسٹر قیمت رقبہ',
+    advertisements:'advertising ads marketing poster promotion اشتہار اشتہارات پوسٹر', 'profile-gallery':'profile albums family achievements highlights photos خاندان کامیابیاں تصاویر البم', feedback:'reviews rating feedback pending approve reject رائے جائزہ منظوری', analytics:'reports visits visitors views clicks likes performance رپورٹ کارکردگی زائرین',
     media:'images photos picture tasveer upload تصاویر تصویر', brand:'logo owner profile malik rana irfan لوگو مالک پروفائل رانا عرفان',
     home:'homepage banner hero image front ہوم بینر', services:'about khidmat تعارف خدمات', contact:'phone call whatsapp address email rabta فون واٹس ایپ پتہ رابطہ',
     office:'location map timings schedule daftar hours لوکیشن اوقات دفتر نقشہ', 'whatsapp-button':'whatsapp floating chat button wa واٹس ایپ بٹن',

@@ -12,3 +12,6 @@ html[data-content-state="error"] .site-state-mark{animation:none;border-color:va
 .site-state-retry:focus-visible{outline:3px solid var(--gold,#b89440);outline-offset:4px}
 @keyframes site-state-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.site-state-mark{animation:none}}
+#site-refresh-notice{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--card,#fff);color:var(--text,#163a2d);border-bottom:1px solid var(--line,#d7e0dc);font:14px/1.6 system-ui,sans-serif}
+#site-refresh-notice[hidden]{display:none!important}
+#site-refresh-notice button{flex:none;min-height:44px;padding:8px 16px;border:1px solid var(--line,#d7e0dc);border-radius:8px;background:var(--navy,#064e3b);color:var(--on-brand,#fff);font:inherit;cursor:pointer}

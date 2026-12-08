@@ -1,0 +1,15 @@
+{
+  "name": "jsa-update-verification",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Optional developer-only checks; not used by the public website or Netlify build.",
+  "scripts": {
+    "test": "node --test *.test.cjs",
+    "admin-browser": "node admin-browser.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.2",
+    "jsdom": "26.1.0",
+    "playwright": "1.62.1"
+  }
+}

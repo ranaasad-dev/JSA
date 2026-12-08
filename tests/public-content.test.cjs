@@ -211,21 +211,22 @@ test('retry after a failed first load reloads once to initialize the application
   assert.equal(h.calls.length, 1);
 });
 
-test('a failed refresh hides the old page and retry fetches current data without reloading', async () => {
+test('a failed background refresh keeps confirmed content with a freshness notice and retries without reloading', async () => {
   const newest = currentContent(); newest.brand.en = 'Newest brand';
   const h = harness([published(), failures['network failure'], published(newest)]);
   const original = await h.window.JSA_CONTENT_READY; h.reveal();
   assert.equal(await h.window.JSA_PUBLIC_CONTENT.refresh(), null);
-  assert.equal(h.root.dataset.contentState, 'error');
+  assert.equal(h.root.dataset.contentState, 'ready');
+  assert.equal(h.root.dataset.contentRefresh, 'error');
   assert.equal(h.updates.length, 0);
-  assert.equal(h.panel.hidden, false);
+  assert.equal(h.panel.hidden, true);
   h.retry.emit('click'); await flush();
   assert.equal(h.reloads, 0);
   assert.equal(h.calls.length, 3);
   assert.equal(h.window.SITE_CONTENT, original);
   assert.equal(original.brand.en, 'Newest brand');
   assert.equal(h.updates.length, 1);
-  assert.equal(h.root.dataset.contentState, 'loading');
+  assert.equal(h.root.dataset.contentState, 'ready');
   h.reveal(); assert.equal(h.root.dataset.contentState, 'ready');
 });
 
@@ -257,7 +258,8 @@ test('focus and visibility refreshes are age-gated, skipped while hidden, and de
   const a = h.window.JSA_PUBLIC_CONTENT.refresh(), b = h.window.JSA_PUBLIC_CONTENT.refresh();
   assert.equal(a, b, 'overlapping refresh callers await the same request');
   wait.resolve(published()); await a;
-  assert.equal(h.updates.length, 1);
+  assert.equal(new URL(h.calls[1].url).searchParams.get('select'), 'updated_at');
+  assert.equal(h.updates.length, 0);
 });
 
 test('pagehide masks the page before caching and persisted pageshow forces a fresh read', async () => {
@@ -272,7 +274,7 @@ test('pagehide masks the page before caching and persisted pageshow forces a fre
   assert.equal(h.calls.length, 2);
   assert.equal(h.root.dataset.contentState, 'loading');
   wait.resolve(published()); await flush();
-  assert.equal(h.updates.length, 1);
+  assert.equal(h.updates.length, 0);
   h.reveal(); assert.equal(h.root.dataset.contentState, 'ready');
 });
 
@@ -281,7 +283,7 @@ test('online recovery refreshes confirmed content even when its age limit has no
   await h.window.JSA_CONTENT_READY; h.reveal();
   h.window.emit('online'); await flush();
   assert.equal(h.calls.length, 2);
-  assert.equal(h.updates.length, 1);
+  assert.equal(h.updates.length, 0);
 });
 
 test('an application rendering failure becomes a retry state instead of an endless spinner', async () => {
@@ -363,4 +365,22 @@ test('a missing palette module offers retry instead of revealing a partially col
   assert.equal(h.root.dataset.contentState, 'error');
   assert.equal(h.retry.hidden, false);
   assert.equal(h.calls.length, 0);
+});
+
+test('an active visible page fetches only the version until a publish changes it',async()=>{
+ const next=currentContent();next.gallery=[];
+ const h=harness([published(),{ok:true,json:async()=>[{updated_at:'2026-12-05T12:00:00Z'}]},{ok:true,json:async()=>[{updated_at:'2026-12-08T10:00:00Z'}]},published(next)]);
+ await h.window.JSA_CONTENT_READY;h.reveal();
+ await h.advance(60000);
+ assert.equal(h.calls.length,2);
+ assert.equal(new URL(h.calls[1].url).searchParams.get('select'),'updated_at');
+ assert.equal(h.updates.length,0);
+ assert.equal(h.root.dataset.contentState,'ready');
+ await h.advance(60000);
+ assert.equal(h.calls.length,4);
+ assert.equal(new URL(h.calls[2].url).searchParams.get('select'),'updated_at');
+ assert.equal(new URL(h.calls[3].url).searchParams.get('select'),'content,updated_at');
+ assert.equal(h.updates.length,1);
+ assert.equal(h.window.SITE_CONTENT.gallery.length,0);
+ assert.equal(h.root.dataset.contentState,'ready');
 });

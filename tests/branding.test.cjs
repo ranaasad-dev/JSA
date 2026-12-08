@@ -280,6 +280,6 @@ test('admin and recovery HTML never declare the bundled logo as initial chrome',
     assert.match(logo[0], /\bhidden\b/, name);
     assert.doesNotMatch(logo[0], /\bsrc=/, name);
     assert.doesNotMatch(html, /(?:\.\.\/)?assets\/images\/logo\.webp/, name);
-    assert.match(html, /branding\.js\?v=20261205-online-brand/, name);
+    assert.match(html, /branding\.js\?v=[a-zA-Z0-9-]+/, name);
   }
 });

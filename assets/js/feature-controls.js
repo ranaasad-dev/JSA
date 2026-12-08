@@ -7,6 +7,7 @@
     {id:'appearance', label:bi('Menu & shared features','مینو اور مشترکہ فیچرز'), description:bi('Controls used throughout the public website.','پبلک ویب سائٹ پر استعمال ہونے والے مشترکہ کنٹرولز۔')},
     {id:'home', label:bi('Homepage sections','ہوم پیج کے حصے'), description:bi('Show the sections needed on your homepage.','ہوم پیج پر اپنی ضرورت کے حصے دکھائیں۔')},
     {id:'properties', label:bi('Properties & search','پراپرٹیز اور تلاش'), description:bi('Choose listings, search tools and enquiry actions.','پراپرٹیز، تلاش اور رابطے کے بٹن منتخب کریں۔')},
+    {id:'advertisements', label:bi('Advertisements','اشتہارات'), description:bi('Manage advertising posters and their enquiry actions.','اشتہاری پوسٹر اور ان کے رابطے کے بٹن منتخب کریں۔')},
     {id:'contact', label:bi('Contact & floating buttons','رابطہ اور فلوٹنگ بٹن'), description:bi('Manage the ways visitors contact your business.','زائرین کے کاروبار سے رابطہ کرنے کے طریقے منتخب کریں۔')},
     {id:'owner', label:bi('Owner profile','مالک کا تعارف'), description:bi('Choose the visible parts of the owner profile.','مالک کے تعارف کے دکھائی دینے والے حصے منتخب کریں۔')},
     {id:'office', label:bi('Office information','دفتر کی معلومات'), description:bi('Control office photos, opening hours and the clock.','دفتر کی تصاویر، اوقات اور گھڑی کو کنٹرول کریں۔')},
@@ -23,6 +24,7 @@
     entry('siteEnabled','pages','Public website','پبلک ویب سائٹ','Turn off public content temporarily. Admin remains available.','پبلک مواد عارضی طور پر بند کریں۔ ایڈمن دستیاب رہے گا۔'),
     entry('pageHome','pages','Home page','ہوم پیج','Allow visitors to open the homepage.','زائرین کو ہوم پیج کھولنے دیں۔'),
     entry('pageProperties','pages','Properties page','پراپرٹیز کا صفحہ','Show the property listings page and its links.','پراپرٹیز کا صفحہ اور اس کے لنک دکھائیں۔'),
+    entry('pageAdvertisements','pages','Advertisements page','اشتہارات کا صفحہ','Show published business and promotional posters.','شائع شدہ کاروباری اور تشہیری پوسٹر دکھائیں۔'),
     entry('pageOwner','pages','Owner profile page','مالک کے تعارف کا صفحہ','Show the owner profile page and its links.','مالک کے تعارف کا صفحہ اور اس کے لنک دکھائیں۔'),
     entry('pageContact','pages','Contact page','رابطے کا صفحہ','Show the dedicated contact page.','رابطے کی تفصیلات والا صفحہ دکھائیں۔'),
     entry('pageOffice','pages','Office page','دفتر کا صفحہ','Show the office page and its links.','دفتر کا صفحہ اور اس کے لنک دکھائیں۔'),
@@ -50,6 +52,11 @@
     entry('soldProperties','properties','Sold properties','فروخت شدہ پراپرٹیز','Show listings marked Sold without deleting them.','فروخت شدہ پراپرٹیز کو حذف کیے بغیر دکھائیں۔',['pageProperties']),
     entry('posterViewer','properties','Poster and photo viewer','پوسٹر اور تصویر کا ویوور','Allow visitors to open property posters and photos.','زائرین کو پراپرٹی کے پوسٹر اور تصاویر کھولنے دیں۔',['pageProperties']),
     entry('propertyEnquiry','properties','Property WhatsApp enquiry','پراپرٹی کے لیے واٹس ایپ رابطہ','Show a WhatsApp button with the selected property details.','منتخب پراپرٹی کی تفصیلات والا واٹس ایپ بٹن دکھائیں۔',['pageProperties','whatsapp']),
+    entry('propertyLikes','properties','Property Like button','پراپرٹی کا لائک بٹن','Let visitors like or unlike a property.','زائرین کو پراپرٹی لائک کرنے یا لائک واپس لینے دیں۔',['pageProperties']),
+    entry('showLikeCounts','properties','Public Like counts','لائک کی عوامی گنتی','Show property Like totals to visitors. Admin reports remain separate.','زائرین کو پراپرٹی کے لائکس کی گنتی دکھائیں۔ ایڈمن رپورٹس الگ ہیں۔',['pageProperties','propertyLikes']),
+    entry('advertisementSearch','advertisements','Advertisement search','اشتہارات کی تلاش','Search published advertising posters by title and tags.','شائع شدہ اشتہارات کو عنوان اور ٹیگز سے تلاش کریں۔',['pageAdvertisements']),
+    entry('advertisementViewer','advertisements','Advertisement poster viewer','اشتہاری پوسٹر کا ویوور','Open advertising posters in the larger viewer.','اشتہاری پوسٹر بڑے ویوور میں کھولیں۔',['pageAdvertisements']),
+    entry('advertisementContact','advertisements','Advertisement enquiries','اشتہار سے رابطہ','Allow WhatsApp enquiries with the advertisement reference.','اشتہار کے حوالہ نمبر کے ساتھ واٹس ایپ رابطہ فعال کریں۔',['pageAdvertisements','whatsapp']),
     entry('whatsapp','contact','All business WhatsApp links','کاروبار کے تمام واٹس ایپ لنک','Enable business WhatsApp links and enquiry buttons.','کاروبار کے واٹس ایپ لنک اور رابطے کے بٹن فعال کریں۔'),
     entry('floatingWhatsApp','contact','Floating WhatsApp button','فلوٹنگ واٹس ایپ بٹن','Use the same visibility switch as the WhatsApp button editor.','واٹس ایپ بٹن کے ایڈیٹر والا ہی سوئچ استعمال کریں۔',['whatsapp'],['whatsappButton','visible']),
     entry('call','contact','Call buttons','کال کے بٹن','Show business phone-call buttons and links.','کاروبار کو کال کرنے والے بٹن اور لنک دکھائیں۔'),
@@ -59,9 +66,17 @@
     entry('copyPhone','contact','Copy phone number','فون نمبر کاپی کریں','Show the button for copying the business phone number.','کاروبار کا فون نمبر کاپی کرنے والا بٹن دکھائیں۔',['call']),
     entry('maps','contact','Map and directions links','نقشے اور راستے کے لنک','Show office map and directions links.','دفتر کے نقشے اور راستے کے لنک دکھائیں۔'),
     entry('socialLinks','contact','Business social media links','کاروبار کے سوشل میڈیا لنک','Show the business social media links.','کاروبار کے سوشل میڈیا لنک دکھائیں۔'),
+    entry('feedback','contact','Feedback form','رائے دینے کا فارم','Let visitors send reviews for admin approval.','زائرین کو ایڈمن کی منظوری کے لیے اپنی رائے بھیجنے دیں۔'),
+    entry('reviews','contact','Approved customer reviews','منظور شدہ صارف آرا','Show only reviews approved by the admin.','صرف ایڈمن کی منظور کردہ آرا دکھائیں۔'),
+    entry('analytics','contact','Visitor reports','وزٹر رپورٹس','Count visits and useful actions for private admin reports.','ایڈمن کی نجی رپورٹ کے لیے وزٹس اور اہم ایکشنز گنیں۔'),
     entry('ownerPortrait','owner','Owner photograph','مالک کی تصویر','Show the owner picture wherever it appears on the public website.','پبلک ویب سائٹ پر مالک کی تصویر دکھائیں۔'),
     entry('ownerBio','owner','Owner introduction','مالک کا تعارف','Show the owner introduction on profile and contact pages.','پروفائل اور رابطے کے صفحات پر مالک کا تعارف دکھائیں۔'),
     entry('profileDetails','owner','Owner profile details','مالک کی پروفائل کی تفصیلات','Show the extra details on the owner profile.','مالک کے پروفائل کی اضافی تفصیلات دکھائیں۔',['pageOwner']),
+    entry('profileGallery','owner','Profile albums','پروفائل البمز','Show published profile photographs and posters.','پروفائل کی شائع شدہ تصاویر اور پوسٹر دکھائیں۔',['pageOwner']),
+    entry('profileGalleryViewer','owner','Profile photo viewer','پروفائل تصویر کا ویوور','Open published profile images in the larger viewer.','پروفائل کی شائع شدہ تصاویر بڑے ویوور میں کھولیں۔',['pageOwner','profileGallery']),
+    entry('familyAlbum','owner','Family album','خاندانی البم','Show published posts in the Family album.','خاندانی البم کی شائع شدہ پوسٹس دکھائیں۔',['pageOwner','profileGallery']),
+    entry('achievementsAlbum','owner','Achievements album','کامیابیوں کا البم','Show published achievements and milestones.','شائع شدہ کامیابیاں اور اہم لمحات دکھائیں۔',['pageOwner','profileGallery']),
+    entry('otherHighlights','owner','Other profile highlights','پروفائل کی دیگر جھلکیاں','Show other published profile highlights.','پروفائل کی دیگر شائع شدہ جھلکیاں دکھائیں۔',['pageOwner','profileGallery']),
     entry('officePhotos','office','Office photographs','دفتر کی تصاویر','Show office photographs on the office page.','دفتر کے صفحے پر دفتر کی تصاویر دکھائیں۔',['pageOffice']),
     entry('officeHours','office','Office opening hours','دفتر کے اوقات','Show the saved office hours on contact and office pages.','رابطے اور دفتر کے صفحات پر محفوظ دفتری اوقات دکھائیں۔'),
     entry('officeClock','office','Pakistan clock','پاکستان کی گھڑی','Use the office schedule clock switch.','دفتری اوقات میں گھڑی والا سوئچ استعمال کریں۔',['pageOffice','officeHours'],['office','schedule','showClock']),
@@ -76,6 +91,7 @@
   const pages = Object.freeze([
     {key:'pageHome', id:'home', file:'index.html'},
     {key:'pageProperties', id:'gallery', file:'gallery.html'},
+    {key:'pageAdvertisements', id:'advertisements', file:'advertisements.html'},
     {key:'pageOwner', id:'owner', file:'owner.html'},
     {key:'pageContact', id:'contact', file:'contact.html'},
     {key:'pageOffice', id:'office', file:'office.html'}
@@ -158,7 +174,7 @@
   function pageEnabled(content,page) { const key=pageKey(page);return key?enabled(content,key):false; }
   function baseDirectory(base) {
     const path=decodeURIComponent(base.pathname);
-    const known=/(?:^|\/)(?:index|gallery|owner|contact|office)(?:\.html)?\/?$/i;
+    const known=/(?:^|\/)(?:index|gallery|advertisements|owner|contact|office)(?:\.html)?\/?$/i;
     if(known.test(path)) return path.replace(known,'/').replace(/\/+/g,'/');
     return path.endsWith('/')?path:path.slice(0,path.lastIndexOf('/')+1);
   }

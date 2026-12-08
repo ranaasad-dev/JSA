@@ -1,13 +1,33 @@
+"""Set the deployed HTTPS base URL for all public pages without resetting the share image.
+Windows CMD: py configure-sharing.py https://jsa-properties.netlify.app/
+Optional: --image https://your-public-image-url/poster.webp
+"""
+import argparse, importlib.util
+from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
-import re,sys
-base=sys.argv[1].rstrip('/')+'/' if len(sys.argv)>1 else ''
-assert urlsplit(base).scheme=='https' and urlsplit(base).netloc, 'Use your actual HTTPS website URL'
-p=Path(__file__).resolve().parent
-for name in ['index.html','gallery.html','contact.html']:
- f=p/name;s=f.read_text();s=re.sub(r'<meta property="og:image" content="[^"]*">','<meta property="og:image" content="'+base+'assets/images/share-preview.jpg">',s)
- s=re.sub(r'<link rel="canonical"[^>]*>|<meta property="og:url"[^>]*>','',s)
- s=s.replace('</head>','<link rel="canonical" href="'+base+name+'"><meta property="og:url" content="'+base+name+'"></head>');f.write_text(s)
-(p/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+base+n+'</loc></url>' for n in ['index.html','gallery.html','contact.html'])+'</urlset>')
-(p/'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: '+base+'sitemap.xml\n')
-print('Sharing metadata configured. Upload updated HTML, sitemap.xml and robots.txt.')
+root=Path(__file__).resolve().parent
+spec=importlib.util.spec_from_file_location('jsa_seo',root/'apply-seo.py');seo=importlib.util.module_from_spec(spec);spec.loader.exec_module(seo)
+def current_metadata(source):
+    class Metadata(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True);self.meta={};self.title=[];self.in_title=False
+        def handle_starttag(self,tag,attrs):
+            attrs=dict(attrs)
+            if tag=='meta':
+                key=attrs.get('name') or attrs.get('property')
+                if key:self.meta[key.lower()]=attrs.get('content') or ''
+            elif tag=='title':self.in_title=True
+        def handle_endtag(self,tag):
+            if tag=='title':self.in_title=False
+        def handle_data(self,data):
+            if self.in_title:self.title.append(data)
+    parser=Metadata();parser.feed(source)
+    return {'title':parser.meta.get('og:site_name') or ''.join(parser.title).strip() or 'Joyia Estate Advisor','description':parser.meta.get('description',''),'shareImage':parser.meta.get('og:image','')}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('base_url');p.add_argument('--image');args=p.parse_args()
+    source=(root/'index.html').read_text(encoding='utf-8')
+    config=current_metadata(source)
+    if args.image is not None:config['shareImage']=args.image
+    for name in seo.apply(root,config,args.base_url): print('Updated',name)
+if __name__=='__main__':main()

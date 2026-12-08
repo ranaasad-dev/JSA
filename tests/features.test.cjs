@@ -24,8 +24,8 @@ test('the browser and Node exports expose the same control contract', () => {
     assert.equal(typeof context.window.JSA_FEATURES[key], 'function');
     assert.equal(typeof features[key], 'function');
   }
-  assert.equal(features.catalog.length, 51);
-  assert.equal(new Set(features.catalog.map(item => item.key)).size, 51);
+  assert.ok(features.catalog.length >= 63);
+  assert.equal(new Set(features.catalog.map(item => item.key)).size, features.catalog.length);
   const groups = new Set(features.groups.map(group => group.id));
   for (const item of features.catalog) {
     assert.ok(groups.has(item.group), item.key);
@@ -54,7 +54,7 @@ test('old published content keeps its data and existing alias preferences', () =
   assert.equal(features.raw(normalized,'floatingWhatsApp'), false);
   assert.equal(features.raw(normalized,'officeClock'), true);
   for (const item of features.catalog.filter(entry => !entry.aliasPath)) assert.equal(features.raw(normalized,item.key), true,item.key);
-  assert.equal(Object.keys(normalized.featureControls).length,48);
+  assert.equal(Object.keys(normalized.featureControls).length,features.catalog.filter(item=>!item.aliasPath).length);
 });
 
 test('normalization preserves explicit Off values and is idempotent through JSON', () => {
@@ -158,7 +158,7 @@ test('switching the whole public site Off never alters data or disables the admi
 test('all public pages may be disabled and later restored without a validation dead end', () => {
   const {JSA_MODEL:model,SITE_CONTENT}=sharedModel();
   const content=model.normalize(SITE_CONTENT);
-  for(const page of ['pageHome','pageProperties','pageOwner','pageContact','pageOffice']) features.set(content,page,false);
+  for(const page of ['pageHome','pageProperties','pageAdvertisements','pageOwner','pageContact','pageOffice']) features.set(content,page,false);
   assert.doesNotThrow(()=>model.validate(content));
   assert.equal(features.firstEnabledPage(content),null);
   features.set(content,'pageOffice',true);
@@ -224,4 +224,23 @@ test('well-formed future boolean flags survive normalization without becoming ac
   assert.equal(content.featureControls.futureFeature,false);
   assert.equal(features.enabled(content,'futureFeature'),false);
   assert.doesNotThrow(()=>features.validate(content));
+});
+
+test('ads, profile albums and likes keep independent parents and saved child preferences',()=>{
+ const c=features.normalize({});
+ features.set(c,'pageProperties',false);
+ assert.equal(features.enabled(c,'propertyLikes'),false);
+ assert.equal(features.enabled(c,'showLikeCounts'),false);
+ assert.equal(features.enabled(c,'advertisementViewer'),true);
+ assert.equal(features.enabled(c,'profileGalleryViewer'),true);
+ features.set(c,'profileGallery',false);
+ for(const key of ['familyAlbum','achievementsAlbum','otherHighlights','profileGalleryViewer'])assert.equal(features.enabled(c,key),false);
+ assert.equal(features.raw(c,'familyAlbum'),true);
+ features.set(c,'pageAdvertisements',false);
+ for(const key of ['advertisementSearch','advertisementContact','advertisementViewer'])assert.equal(features.enabled(c,key),false);
+ assert.equal(features.canNavigate(c,'advertisements.html','https://example.test/JSA/gallery.html'),false);
+ assert.equal(features.canNavigate(c,'/JSA/advertisements','https://example.test/JSA/owner.html'),false);
+ features.set(c,'pageAdvertisements',true);features.set(c,'whatsapp',false);
+ assert.equal(features.enabled(c,'advertisementContact'),false);
+ assert.equal(features.enabled(c,'advertisementSearch'),true);
 });

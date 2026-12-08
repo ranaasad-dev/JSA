@@ -227,3 +227,14 @@ test('browser global exposes the same helper without requiring CommonJS', () => 
   assert.equal(typeof sandbox.window.JSA_MEDIA.prepareImage, 'function');
   assert.equal(sandbox.window.JSA_MEDIA.presets.icon.maxEdge, 160);
 });
+
+test('all poster collections share reference-aware media export and replacement',()=>{
+ const shared='https://example.test/shared.webp',thumb='https://example.test/thumb.webp';
+ const content={gallery:[{photos:[{src:shared,thumbnail:thumb}]}],advertisements:[{photos:[shared]}],profileGallery:{posts:[{photos:[{src:shared,thumbnail:thumb}]}]},description:shared};
+ const refs=media.collectImages(content);assert.equal(refs.length,2);
+ assert.equal(refs.find(x=>x.src===shared).fields.length,3);
+ assert.equal(refs.find(x=>x.src===thumb).fields.length,2);
+ assert.equal(media.replaceImages(content,{[shared]:'https://example.test/new.webp'}),3);
+ assert.equal(content.description,shared);
+ assert.equal(content.profileGallery.posts[0].photos[0].src,'https://example.test/new.webp');
+});
