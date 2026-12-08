@@ -254,3 +254,5 @@ html[data-palette] .button:hover,html[data-palette] .back-to-top:hover,html[data
 #memorial-dialog{--focus:#d4af37}
 @media(prefers-reduced-motion:no-preference){html[data-palette] .service:hover{border-color:var(--border-strong,var(--gold));border-bottom-color:var(--service-edge,var(--gold))}}
 @media(max-width:700px){html[data-palette] .hero-shade,html[data-palette][dir=rtl] .hero-shade{background:linear-gradient(180deg,var(--hero-overlay-strong,#031b30cf),var(--hero-overlay-mid,#031b30b8) 65%,var(--hero-overlay-strong,#031b30e8))}}
+
+#feedback-dialog .feedback-close,#ajtech-dialog #ajtech-close{display:grid;place-items:center;padding:0;font:400 25px/1 Arial,Helvetica,sans-serif;}#ajtech-dialog .public-back{display:inline-flex;border-radius:8px;font-size:13px;}
