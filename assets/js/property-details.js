@@ -44,6 +44,32 @@
       .trim().replace(/\s+/g, ' ').toLocaleLowerCase() : '';
   }
 
+  // Only normalize a reference supplied for a new draft. Loading existing
+  // properties must preserve their original display references and stable UIDs.
+  function normalizeReference(raw) {
+    return typeof raw === 'string' ? raw.normalize('NFKC').trim()
+      .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x660))
+      .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x6f0))
+      .replace(/[\p{Dash_Punctuation}\u2212\s]+/gu, '-')
+      .toUpperCase() : '';
+  }
+
+  function referenceKey(raw) {
+    return normalizeReference(raw).replace(/-/g, '');
+  }
+
+  function validateReference(raw) {
+    const value = normalizeReference(raw);
+    const invalid = error => ({ valid: false, value, error });
+    if (!value) return invalid('Enter a reference, or leave the field blank for an automatic number.');
+    if (value.length > 40) return invalid('Use a reference of 40 characters or fewer.');
+    if (!/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(value)) return invalid('Use English letters, numbers and internal hyphens only.');
+    const compact = referenceKey(value);
+    if (/^[A-F0-9]{32}$/.test(compact)) return invalid('Choose a short reference instead of a permanent property UUID.');
+    if (['PROTO', 'PROTOTYPE', 'CONSTRUCTOR'].includes(compact)) return invalid('This reference is reserved. Choose another reference.');
+    return { valid: true, value };
+  }
+
   function bilingualText(value) {
     if (typeof value === 'string') return value;
     if (!record(value)) return '';
@@ -266,6 +292,7 @@
 
   return Object.freeze({
     normalizeProperty, stableKey, areaSqft, areaIn, priceFor, locationText, validateListing,
+    normalizeReference, referenceKey, validateReference,
     normalizeText, bilingualText, keywordVariants, categoryKeywords, propertyText, safeImageUrl,
     landUnits, priceBases, transactions, marlaSizes, visualTypes
   });

@@ -35,6 +35,12 @@
     return getDetails()?.normalizeText(value) ?? text(value);
   }
 
+  // Search and duplicate checks use the same reference spelling rules. A
+  // dedicated reference filter is exact; ordinary keywords remain a broad search.
+  function referenceKey(value) {
+    return getDetails()?.referenceKey(value) ?? searchText(value).replace(/[\s-]/g, '').toUpperCase();
+  }
+
   function bound(value) {
     if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) {
       return null;
@@ -65,6 +71,7 @@
     raw = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const criteria = {
       query: searchText(raw.query),
+      reference: raw.reference != null && (typeof raw.reference !== 'string' || raw.reference.length > 100) ? raw.reference : referenceKey(raw.reference),
       category: choice(raw.category),
       status: choice(raw.status),
       transaction: choice(raw.transaction),
@@ -80,6 +87,7 @@
       sort: text(raw.sort) || 'updated_desc'
     };
     const errors = [];
+    if (raw.reference !== undefined && raw.reference !== null && (typeof raw.reference !== 'string' || raw.reference.length > 100)) errors.push('reference');
     for (const key of bounds) {
       if (criteria[key] !== null && !Number.isFinite(criteria[key])) errors.push(key);
     }
@@ -119,9 +127,10 @@
   }
 
   function searchableText(property, options) {
-    if (getDetails()) return getDetails().propertyText(property, options);
+    if (getDetails()) return getDetails().propertyText(property, options) + ' ' + searchText(referenceKey(property.id));
     return searchText([
       property.id,
+      referenceKey(property.id),
       bilingual(property.caption),
       bilingual(property.area),
       bilingual(property.type),
@@ -172,6 +181,8 @@
   function matchNormalized(property, criteria, options = {}) {
     if (!property || typeof property !== 'object' || Array.isArray(property)) return false;
     if (property.draft === true || property.isDraft === true || property.publicationStatus === 'draft' || property.visibility === 'draft' || property.status === 'draft') return false;
+    if (property.visible === false || property.visibility === 'hidden') return false;
+    if (criteria.reference && referenceKey(property.id) !== criteria.reference) return false;
     if (criteria.category && text(property.category) !== criteria.category) return false;
     if (criteria.status && text(property.status) !== criteria.status) return false;
     if (criteria.transaction && (property.transaction === undefined ? 'sale' : property.transaction) !== criteria.transaction) return false;

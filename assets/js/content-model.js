@@ -6,11 +6,54 @@ const bi=(en='',ur='')=>({en,ur});
 const landUnits=['acre','kanal','marla','sqft','sqm'];
 const priceBases=['total','acre','kanal','marla','month','year'];
 const marlaSizes=[225,250,272.25];
+// Compare references without changing saved legacy display values. The fallback
+// also protects imports when a cached page has not loaded the new helper yet.
+function propertyIdentityKey(value){
+ if(window.JSA_PROPERTY_DETAILS?.referenceKey)return window.JSA_PROPERTY_DETAILS.referenceKey(value);
+ return typeof value==='string'?value.normalize('NFKC').trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6f0)).replace(/[\p{Dash_Punctuation}\u2212\s]+/gu,'').toUpperCase():'';
+}
+function referenceReservationOwners(entries){
+ if(!Array.isArray(entries)||entries.length>10000)throw Error('Property reference reservations must be a list of at most 10000 entries. / محفوظ حوالوں کی فہرست درست نہیں۔');
+ const owners=new Map();
+ for(const entry of entries){
+  if(!entry||typeof entry!=='object'||Array.isArray(entry)||typeof entry.reference!=='string'||typeof entry.propertyKey!=='string'||!entry.reference.trim()||!entry.propertyKey.trim())throw Error('Each reference reservation needs its original reference and property key. / محفوظ حوالہ اور پراپرٹی کی شناخت دونوں ضروری ہیں۔');
+  const reference=propertyIdentityKey(entry.reference),owner=propertyIdentityKey(entry.propertyKey);
+  if(!reference||!owner)throw Error('A reference reservation has an empty reference or property key. / محفوظ حوالہ یا پراپرٹی کی شناخت خالی ہے۔');
+  if(owners.has(reference)&&owners.get(reference)!==owner)throw Error('Each property needs a unique reference. A reserved reference belongs to more than one property. / محفوظ حوالہ مختلف پراپرٹیز کے لیے استعمال نہیں ہو سکتا۔');
+  owners.set(reference,owner);
+ }
+ return owners;
+}
+function seedReferenceReservations(c){
+ const entries=c.propertySettings.referenceReservations??=[];
+ const owners=referenceReservationOwners(entries);
+ for(const p of c.gallery||[]){
+  if(!p||typeof p!=='object'||typeof p.id!=='string'||!p.id.trim())continue;
+  const propertyKey=typeof p.uid==='string'&&p.uid.trim()?p.uid:p.id;
+  const reference=propertyIdentityKey(p.id),owner=propertyIdentityKey(propertyKey);
+  if(!reference||!owner)continue; // The normal listing validator reports invalid IDs.
+  if(owners.has(reference)){
+   if(owners.get(reference)!==owner)throw Error('Each property needs a unique reference. This reference is reserved for a different property. / یہ حوالہ پہلے کسی دوسری پراپرٹی کے لیے محفوظ ہے۔');
+   continue;
+  }
+  if(entries.length>=10000)throw Error('The property reference reservation limit is reached. Keep the draft and contact the site administrator. / محفوظ حوالوں کی حد پوری ہو گئی ہے۔ مسودہ محفوظ رکھیں اور ایڈمن سے رابطہ کریں۔');
+  entries.push({reference:p.id,propertyKey});owners.set(reference,owner);
+ }
+}
+function referenceHighwater(c,start=1){
+ let next=Math.max(start,c.propertySettings?.nextReference||1);
+ for(const p of c.gallery||[]){
+  const match=typeof p?.id==='string'?/^JEA-(\d+)$/i.exec(p.id):null;
+  if(match){const number=Number(match[1]);if(Number.isSafeInteger(number)&&number<Number.MAX_SAFE_INTEGER)next=Math.max(next,number+1);}
+ }
+ return next;
+}
 function validatePropertySettings(settings){
  if(settings===undefined)return;
  if(!settings||typeof settings!=='object'||Array.isArray(settings))throw Error('Invalid property settings. / پراپرٹی کی ترتیبات درست نہیں۔');
  if(settings.defaultMarlaSqft!==undefined&&settings.defaultMarlaSqft!==null&&!marlaSizes.includes(settings.defaultMarlaSqft))throw Error('Choose a valid default Marla convention. / مرلہ کی درست پیمائش منتخب کریں۔');
  if(settings.nextReference!==undefined&&(!Number.isSafeInteger(settings.nextReference)||settings.nextReference<1))throw Error('Invalid next property reference. / اگلا حوالہ نمبر درست نہیں۔');
+ if(settings.referenceReservations!==undefined)referenceReservationOwners(settings.referenceReservations);
  if(settings.serviceCities!==undefined&&(!Array.isArray(settings.serviceCities)||settings.serviceCities.length>1000||settings.serviceCities.some(city=>typeof city!=='string'||!city.trim()||city.length>200)))throw Error('Service cities must be a list of city IDs or names. / سروس کے شہروں کی فہرست درست نہیں۔');
  if(settings.customLocations!==undefined){
   if(!Array.isArray(settings.customLocations)||settings.customLocations.length>1000)throw Error('Invalid custom locations. / اضافی مقامات درست نہیں۔');
@@ -52,9 +95,8 @@ function normalize(input){
  c.propertySettings.serviceCities??=[];
  c.propertySettings.customLocations??=[];
  // Never recycle a short reference after removal. The UUID is a separate stable key.
- let nextReference=c.propertySettings.nextReference||1;
- for(const p of c.gallery||[]){const match=typeof p?.id==='string'?/^JEA-(\d+)$/i.exec(p.id):null;if(match){const number=Number(match[1]);if(Number.isSafeInteger(number)&&number<Number.MAX_SAFE_INTEGER)nextReference=Math.max(nextReference,number+1);}}
- c.propertySettings.nextReference=nextReference;
+ c.propertySettings.nextReference=referenceHighwater(c);
+ seedReferenceReservations(c);
  c.categories??=['plots','houses','shops','agricultural'].map(id=>({id,name:clone(c.labels[id])}));
  if(window.JSA_CATEGORIES){c.categories=window.JSA_CATEGORIES.normalizeCategories(c.categories,c.propertySettings.categorySchemaVersion!==1);c.propertySettings.categorySchemaVersion=1;window.JSA_CATEGORIES.normalizePostCollections(c);}
  c.navigation??=[{id:'home',label:clone(c.labels.home),url:'index.html',visible:true},{id:'gallery',label:clone(c.labels.gallery),url:'gallery.html',visible:true},{id:'contact',label:clone(c.labels.contact),url:'contact.html',visible:true}];
@@ -90,6 +132,41 @@ function normalize(input){
  window.JSA_FEATURES?.normalize(c);
  return c;
 }
+// Restoring an older backup must not free references used after that backup.
+// Only identity reservations and the automatic highwater are merged from sources;
+// pending edits to all other fields remain those of the requested next snapshot.
+// This is intentionally not full publish validation: recovery may contain work
+// that the administrator still needs to complete before Publish.
+function preserveReferenceReservations(next,...sources){
+ const result=normalize(next),merged=[],owners=new Map();
+ let highwater=result.propertySettings.nextReference;
+ const merge=entries=>{
+  referenceReservationOwners(entries);
+  for(const entry of entries){
+   const reference=propertyIdentityKey(entry.reference),owner=propertyIdentityKey(entry.propertyKey);
+   if(owners.has(reference)){
+    if(owners.get(reference)!==owner)throw Error('Each property needs a unique reference. This backup reuses a reference belonging to another property. / یہ بیک اپ دوسری پراپرٹی کا محفوظ حوالہ دوبارہ استعمال کر رہا ہے۔');
+    continue;
+   }
+   if(merged.length>=10000)throw Error('The property reference reservation limit is reached. The backup was not merged. / محفوظ حوالوں کی حد پوری ہو گئی ہے۔ بیک اپ شامل نہیں ہوا۔');
+   merged.push(clone(entry));owners.set(reference,owner);
+  }
+ };
+ merge(result.propertySettings.referenceReservations);
+ for(const source of sources){
+  if(source===null||source===undefined)continue;
+  if(typeof source!=='object'||Array.isArray(source))throw Error('Reference reservation sources must be content snapshots.');
+  validatePropertySettings(source.propertySettings);
+  if(source.gallery!==undefined&&!Array.isArray(source.gallery))throw Error('The saved reference source has an invalid property gallery.');
+  const snapshot={propertySettings:clone(source.propertySettings||{}),gallery:clone(source.gallery||[])};
+  seedReferenceReservations(snapshot);
+  merge(snapshot.propertySettings.referenceReservations);
+  highwater=referenceHighwater(snapshot,highwater);
+ }
+ result.propertySettings.referenceReservations=merged;
+ result.propertySettings.nextReference=highwater;
+ return result;
+}
 function safeUrl(value,kind='link'){
  if(typeof value!=='string')return false;
  if(!value)return true;
@@ -109,7 +186,29 @@ function validate(c){
  for(const k of ['brand','owner','headline','intro','labels','developer','remembrance'])if(!c[k]||typeof c[k]!=='object')fail('Missing content section: '+k);
  for(const k of ['services','sizes','steps','faq','gallery','categories','navigation'])if(!Array.isArray(c[k]))fail('Invalid list: '+k);
  if(c.remembrance.counters.length!==4||!c.remembrance.tracks.length)fail('Keep four memorial counters and at least one audio track.');
- const ids=new Set(),uids=new Set();for(const p of c.gallery){if(!p||typeof p!=='object'||Array.isArray(p)||!p.id||ids.has(p.id))fail('Each property needs a unique reference.');ids.add(p.id);if(p.uid!==undefined){if(typeof p.uid!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.uid)||uids.has(p.uid.toLowerCase()))fail('Each permanent property ID must be a unique UUID.');uids.add(p.uid.toLowerCase())}if(!['available','sold'].includes(p.status))fail('Choose Available or Sold for '+p.id);if(!c.categories.some(x=>x.id===p.category))fail('Choose a valid category for '+p.id);const photos=p.photos?.length?p.photos:[p.src];if(!photos.length||photos.some(x=>!x||!safeUrl(typeof x==='string'?x:x.src,'image')||(typeof x==='object'&&x.thumbnail!==undefined&&x.thumbnail!==''&&!safeUrl(x.thumbnail,'image'))))fail('Add a valid photo for '+p.id);validatePropertySearch(p);if(window.JSA_CATEGORIES){const errors=window.JSA_CATEGORIES.validateDetails(window.JSA_CATEGORIES.getCategory(c,p.category),p.details);if(errors.length)fail(p.id+': '+errors[0].messageEn)}}
+ const ids=new Set(),uids=new Set(),identityOwners=new Map();
+ const reservedOwners=c.propertySettings?.referenceReservations===undefined?null:referenceReservationOwners(c.propertySettings.referenceReservations);
+ for(const [index,p]of c.gallery.entries()){
+  if(!p||typeof p!=='object'||Array.isArray(p)||typeof p.id!=='string'||!p.id.trim())fail('Each property needs a unique reference.');
+  const reference=propertyIdentityKey(p.id);
+  if(!reference||ids.has(reference))fail('Each property needs a unique reference. Letter case, spaces and hyphens do not make a different reference.');
+  ids.add(reference);
+  if(p.uid!==undefined){
+   if(typeof p.uid!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.uid)||uids.has(p.uid.toLowerCase()))fail('Each permanent property ID must be a unique UUID.');
+   uids.add(p.uid.toLowerCase());
+  }
+  for(const identity of [reference,...(p.uid?[propertyIdentityKey(p.uid)]:[])]){
+   if(identityOwners.has(identity)&&identityOwners.get(identity)!==index)fail('Each property needs a unique reference. A reference cannot match another property\'s permanent ID.');
+   identityOwners.set(identity,index);
+  }
+  if(reservedOwners&&reservedOwners.get(reference)!==propertyIdentityKey(p.uid||p.id))fail('Each property needs its own unique reference reservation. Review the reference before publishing. / شائع کرنے سے پہلے پراپرٹی کا منفرد محفوظ حوالہ چیک کریں۔');
+  if(!['available','sold'].includes(p.status))fail('Choose Available or Sold for '+p.id);
+  if(!c.categories.some(x=>x.id===p.category))fail('Choose a valid category for '+p.id);
+  const photos=p.photos?.length?p.photos:[p.src];
+  if(!photos.length||photos.some(x=>!x||!safeUrl(typeof x==='string'?x:x.src,'image')||(typeof x==='object'&&x.thumbnail!==undefined&&x.thumbnail!==''&&!safeUrl(x.thumbnail,'image'))))fail('Add a valid photo for '+p.id);
+  validatePropertySearch(p);
+  if(window.JSA_CATEGORIES){const errors=window.JSA_CATEGORIES.validateDetails(window.JSA_CATEGORIES.getCategory(c,p.category),p.details);if(errors.length)fail(p.id+': '+errors[0].messageEn)}
+ }
  const cats=new Set();for(const cat of c.categories){if(!/^[a-z0-9-]+$/.test(cat.id)||cat.id==='all'||cats.has(cat.id))fail('Category IDs must be unique lowercase words without spaces.');cats.add(cat.id)}
  if(!c.office.schedule || typeof c.office.schedule.enabled!=='boolean' || typeof c.office.schedule.showClock!=='boolean' || !c.office.schedule.days || typeof c.office.schedule.days.en!=='string' || typeof c.office.schedule.days.ur!=='string' || ![c.office.schedule.opening,c.office.schedule.closing].every(t=>typeof t==='string' && (!t || /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) || (c.office.schedule.enabled && (!c.office.schedule.opening || !c.office.schedule.closing)))fail('Please enter valid office opening and closing times.');
  if(!c.office.weekly || typeof c.office.weekly.enabled!=='boolean' || !Array.isArray(c.office.weekly.days) || c.office.weekly.days.length!==7 || c.office.weekly.days.some((d,i)=>!d || d.id!==['mon','tue','wed','thu','fri','sat','sun'][i] || !['unset','open','closed'].includes(d.status) || ![d.opening,d.closing].every(t=>typeof t==='string' && (!t || /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) || (c.office.weekly.enabled && d.status==='open' && (!d.opening||!d.closing))))fail('Check the weekly office hours.');
@@ -132,5 +231,5 @@ function validate(c){
  }else walk(x,[...path,k])}}
  walk(c);return c;
 }
-window.JSA_MODEL={normalize,validate,safeUrl,clone,bi};
+window.JSA_MODEL={normalize,validate,preserveReferenceReservations,safeUrl,clone,bi};
 })();

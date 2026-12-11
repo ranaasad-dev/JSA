@@ -22,6 +22,10 @@ body[data-page="gallery"] .page-top .lead{font-size:15px;line-height:1.7}
 .property-search input,.property-search select{min-height:44px;padding:9px 10px;font-size:15px}
 .property-search input[type="hidden"]{display:none}
 .property-search input::placeholder{font-size:13px}
+.property-search .search-reference small{font-size:11px;line-height:1.7;color:var(--muted);font-weight:400;overflow-wrap:anywhere}
+.property-search #search-reference{font-family:system-ui,sans-serif;letter-spacing:.025em}
+.property-reference{unicode-bidi:plaintext;overflow-wrap:anywhere}
+.property-facts .property-fact-reference{min-width:0;overflow-wrap:anywhere;unicode-bidi:isolate;font-family:system-ui,sans-serif}
 .property-advanced-filters{margin-top:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .property-advanced-filters>summary{min-height:46px;padding:11px 14px;cursor:pointer;font-size:14px;font-weight:700;color:var(--text);line-height:1.7;list-style-position:inside}
 .property-advanced-filters[open]>summary{border-bottom:1px solid var(--line)}

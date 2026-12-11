@@ -42,9 +42,10 @@ let specialistFilters=null,specialistErrors=[],propertyZoomed=false,propertyRest
 const SEARCH_LABELS={
  title:{en:'Find your property',ur:'اپنی پسند کی پراپرٹی تلاش کریں'},
  openSearch:{en:'Search & filters',ur:'تلاش اور فلٹر'},closeSearch:{en:'Close search',ur:'تلاش بند کریں'},openSearchShort:{en:'Search',ur:'تلاش'},closeSearchShort:{en:'Close',ur:'بند کریں'},
- searchHint:{en:'Search by city, budget or area',ur:'شہر، بجٹ یا رقبے سے تلاش کریں'},category:{en:'Category',ur:'قسم'},allCategories:{en:'All categories',ur:'تمام اقسام'},
+ searchHint:{en:'Search by reference, city, budget or area',ur:'حوالہ نمبر، شہر، بجٹ یا رقبے سے تلاش کریں'},category:{en:'Category',ur:'قسم'},allCategories:{en:'All categories',ur:'تمام اقسام'},
  intro:{en:'Choose what matters to you. Price and area filters are optional.',ur:'اپنی ضرورت منتخب کریں۔ قیمت اور رقبے کے فلٹر اختیاری ہیں۔'},
  query:{en:'Keyword or reference',ur:'لفظ یا حوالہ نمبر'},queryPlaceholder:{en:'Property name, feature or JEA-001',ur:'پراپرٹی کا نام، خصوصیت یا JEA-001'},
+ exactReference:{en:'Exact reference',ur:'مکمل حوالہ نمبر'},referencePlaceholder:{en:'e.g. 001 or PUMP-001',ur:'مثلاً 001 یا PUMP-001'},referenceHint:{en:'Enter the full code shown on a listing. Other selected filters still apply.',ur:'پراپرٹی کا مکمل حوالہ نمبر لکھیں۔ باقی منتخب فلٹر بھی لاگو ہوں گے۔'},referenceError:{en:'Use a reference up to 100 characters.',ur:'حوالہ نمبر زیادہ سے زیادہ 100 حروف میں لکھیں۔'},
  city:{en:'City',ur:'شہر'},cityPlaceholder:{en:'Search a city',ur:'شہر تلاش کریں'},locality:{en:'Area / locality',ur:'علاقہ / محلہ'},localityPlaceholder:{en:'Search an area or village',ur:'علاقہ یا گاؤں تلاش کریں'},
  transaction:{en:'Looking to',ur:'مقصد'},allTransactions:{en:'Buy, rent or lease',ur:'خرید، کرایہ یا ٹھیکہ'},sale:{en:'Buy',ur:'خریدنا'},rent:{en:'Rent',ur:'کرایہ'},lease:{en:'Lease',ur:'ٹھیکہ / لیز'},
  forSale:{en:'For sale',ur:'برائے فروخت'},forRent:{en:'For rent',ur:'برائے کرایہ'},forLease:{en:'For lease',ur:'برائے ٹھیکہ / لیز'},
@@ -58,7 +59,7 @@ const SEARCH_LABELS={
  land:{en:'Land area',ur:'رقبہ'},landUnit:{en:'Area unit',ur:'رقبے کی اکائی'},anyUnit:{en:'Any unit',ur:'کوئی بھی اکائی'},acre:{en:'Acres',ur:'ایکڑ'},kanal:{en:'Kanal',ur:'کنال'},marla:{en:'Marla',ur:'مرلہ'},sqft:{en:'Square feet',ur:'مربع فٹ'},sqm:{en:'Square metres',ur:'مربع میٹر'},
  areaNote:{en:'Conversions use the measurement recorded for each property. Unknown measurements are not guessed.',ur:'اکائی کی تبدیلی ہر پراپرٹی کے درج شدہ پیمانے کے مطابق ہوگی۔ نامعلوم پیمانے کا اندازہ نہیں لگایا جاتا۔'},
  search:{en:'Show properties',ur:'پراپرٹیز دکھائیں'},reset:{en:'Clear filters',ur:'فلٹر ہٹائیں'},
- noMatch:{en:'No matching properties',ur:'اس تلاش کے مطابق کوئی پراپرٹی نہیں ملی'},noMatchHelp:{en:'Try another city, widen your budget or clear a filter.',ur:'دوسرا شہر منتخب کریں، بجٹ کی حد بڑھائیں یا کوئی فلٹر ہٹائیں۔'},
+ noMatch:{en:'No matching properties',ur:'اس تلاش کے مطابق کوئی پراپرٹی نہیں ملی'},noMatchHelp:{en:'Check the reference, try another city, widen your budget or clear a filter.',ur:'حوالہ نمبر چیک کریں، دوسرا شہر منتخب کریں، بجٹ کی حد بڑھائیں یا کوئی فلٹر ہٹائیں۔'},
  coverage:{en:'Some listings have no comparable price or area and are excluded from these filters.',ur:'کچھ پراپرٹیز کی متعلقہ قیمت یا رقبہ درج نہیں، اس لیے وہ ان فلٹرز کے نتائج میں شامل نہیں۔'},
  openPoster:{en:'Open poster and details',ur:'پوسٹر اور تفصیل کھولیں'},whatsapp:{en:'Ask on WhatsApp',ur:'واٹس ایپ پر معلومات لیں'},
  share:{en:'Share property',ur:'پراپرٹی شیئر کریں'},copyLink:{en:'Copy link',ur:'لنک کاپی کریں'},linkCopied:{en:'Property link copied.',ur:'پراپرٹی کا لنک کاپی ہو گیا۔'},copyFailed:{en:'Copy this property link:',ur:'یہ پراپرٹی لنک کاپی کریں:'},
@@ -73,7 +74,7 @@ const searchText=key=>tr(SEARCH_LABELS[key]||{en:key,ur:key});
 const propertySearch=document.querySelector('#property-search');
 const searchPanel=document.querySelector('#property-search-panel'),searchToggle=document.querySelector('#toggle-property-search');
 const propertyDialog=document.querySelector('#lightbox');
-const FILTER_DEFAULTS={query:'',city:'',cityId:'',locality:'',category:'all',transaction:'all',status:'all',sort:'updated_desc',priceBasis:'total',priceUnit:'100000',minPrice:'',maxPrice:'',minArea:'',maxArea:'',landUnit:''};
+const FILTER_DEFAULTS={query:'',reference:'',city:'',cityId:'',locality:'',category:'all',transaction:'all',status:'all',sort:'updated_desc',priceBasis:'total',priceUnit:'100000',minPrice:'',maxPrice:'',minArea:'',maxArea:'',landUnit:''};
 const URL_FILTER_NAMES={query:'q'};
 const filterField=name=>propertySearch?.elements.namedItem(name)||document.querySelector('[form="property-search"][name="'+name+'"]');
 const filterValue=name=>filterField(name)?.value??FILTER_DEFAULTS[name]??'';
@@ -170,7 +171,7 @@ function updateSearchDisclosure(){
  searchToggle.setAttribute('aria-label',searchText(open?'closeSearch':'openSearch'));
  document.querySelector('#property-search-toggle-label').textContent=searchText(open?'closeSearch':'openSearch');
  document.querySelector('#property-search-toggle-short').textContent=searchText(open?'closeSearchShort':'openSearchShort');
- const count=c?[Boolean(c.query),Boolean(c.city||c.cityId),Boolean(c.locality),Boolean(c.category),Boolean(c.transaction),Boolean(c.status),c.minPrice!==null||c.maxPrice!==null,Boolean(c.landUnit)||c.minArea!==null||c.maxArea!==null,c.sort!=='updated_desc',c.priceBasis&&c.priceBasis!=='total'].filter(Boolean).length+(specialistFilters?.count()||0):0;
+ const count=c?[Boolean(c.query),Boolean(c.reference),Boolean(c.city||c.cityId),Boolean(c.locality),Boolean(c.category),Boolean(c.transaction),Boolean(c.status),c.minPrice!==null||c.maxPrice!==null,Boolean(c.landUnit)||c.minArea!==null||c.maxArea!==null,c.sort!=='updated_desc',c.priceBasis&&c.priceBasis!=='total'].filter(Boolean).length+(specialistFilters?.count()||0):0;
  const badge=document.querySelector('#property-active-filters');badge.hidden=!count&&!galleryErrors.length;badge.textContent=galleryErrors.length?'!':String(count);
  document.querySelector('#property-search-summary').textContent=galleryErrors.length?searchText('invalid'):count?(lang==='ur'?count+' فلٹر منتخب ہیں':count+' filters applied'):searchText('searchHint');
  document.querySelector('#clear-collapsed-search').hidden=!count&&!galleryErrors.length;
@@ -214,7 +215,7 @@ function readPropertySearch(){
   if(!enabled(key)&&filterValue('status')===status)setFilterValue('status','all');
  }
  const raw={category};
- for(const name of ['query','city','cityId','locality','transaction','status','sort','priceBasis','minPrice','maxPrice','minArea','maxArea','landUnit'])raw[name]=filterValue(name);
+ for(const name of ['query','reference','city','cityId','locality','transaction','status','sort','priceBasis','minPrice','maxPrice','minArea','maxArea','landUnit'])raw[name]=filterValue(name);
  let result=engine.normalizeCriteria(raw);
  const multiplier=Number(filterValue('priceUnit'));
  if(![1,100000,10000000].includes(multiplier))result.errors.push('priceUnit');
@@ -233,7 +234,7 @@ function renderSearchErrors(){
  if(!galleryErrors.length)return;
  box.append(text('strong',searchText('invalid')));const list=document.createElement('ul');
  const fields={priceRange:['minPrice','maxPrice'],areaRange:['minArea','maxArea'],areaSortUnit:['landUnit','sort']};
- const messages={priceRange:'priceRangeError',areaRange:'areaRangeError',landUnit:'unitError',areaSortUnit:'areaSortError',status:'choiceError',sort:'choiceError',priceUnit:'choiceError',priceBasis:'choiceError',transaction:'choiceError',category:'choiceError'};
+ const messages={reference:'referenceError',priceRange:'priceRangeError',areaRange:'areaRangeError',landUnit:'unitError',areaSortUnit:'areaSortError',status:'choiceError',sort:'choiceError',priceUnit:'choiceError',priceBasis:'choiceError',transaction:'choiceError',category:'choiceError'};
  for(const key of galleryErrors){
   (fields[key]||[key]).forEach(name=>filterField(name)?.setAttribute('aria-invalid','true'));
   const label={minPrice:searchText('price')+' — '+searchText('min'),maxPrice:searchText('price')+' — '+searchText('max'),minArea:searchText('land')+' — '+searchText('min'),maxArea:searchText('land')+' — '+searchText('max')}[key];
@@ -271,7 +272,7 @@ function showPropertyPhoto(){
  const status=document.querySelector('#photo-status');status.hidden=!['available','sold'].includes(p.status);status.textContent=searchText(p.status);status.className='property-status '+p.status;
  const details=document.querySelector('#photo-details');details.replaceChildren();
  for(const [label,value]of [['type',propertyType(p)],['location',propertyLocation(p)],['land',propertySize(p)],['price',propertyPrice(p)||searchText('priceUnknown')],['reference',p.id]]){
-  if(!value)continue;const row=document.createElement('div');row.append(text('dt',searchText(label)),text('dd',value));details.append(row);
+  if(!value)continue;const row=document.createElement('div'),valueNode=text('dd',value);if(label==='reference'){valueNode.className='property-fact-reference';valueNode.dir='ltr';}row.append(text('dt',searchText(label)),valueNode);details.append(row);
  }
  const specialist=document.querySelector('#photo-specialist-details');if(specialist){specialist.replaceChildren();for(const item of window.JSA_CATEGORIES?.formatDetails?.(C,p,lang)||[]){const row=document.createElement('div');row.append(text('dt',item.label),text('dd',item.value));specialist.append(row);}specialist.hidden=!specialist.children.length;}
  const likes=document.querySelector('#photo-likes');if(likes){likes.replaceChildren();mountLike(likes,p);}

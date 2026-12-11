@@ -41,18 +41,42 @@
       state.filters = { text: '', category: '', status: '' }; state.page = 1;
     }
     function reset() { disposeCombos(); state = { version: 1, drafts: [], selectedKey: '', step: 'basic', page: 1, filters: { text: '', category: '', status: '' } }; container = null; lastApplied = ''; }
+    const referenceKey = value => details()?.referenceKey(value) || (typeof value === 'string' ? value.normalize('NFKC').trim().replace(/[\s\u2010-\u2015-]+/g, '').toUpperCase() : '');
+    function referenceConflict(draft, id) {
+      const wanted = referenceKey(id); if (!wanted) return false;
+      const same = value => referenceKey(value) === wanted;
+      if (!draft.sourceKey && same(draft.property.uid)) return true;
+      if (propertyContent().gallery.some(p => (!draft.sourceKey || key(p) !== draft.sourceKey) && (same(p.uid) || same(p.id)))) return true;
+      if (state.drafts.some(item => item !== draft && (same(item.property.id) || same(item.property.uid)))) return true;
+      return (propertyContent().propertySettings?.referenceReservations || []).some(item => same(item.reference) && referenceKey(item.propertyKey) !== referenceKey(key(draft.property)));
+    }
+    function checkedReference(draft) {
+      const raw = draft.property.id || '';
+      if (draft.sourceKey || !draft.manualReference) return { valid: true, value: raw };
+      if (!String(raw).trim()) return { valid: true, value: '' };
+      return details()?.validateReference(raw) || { valid: false, value: raw };
+    }
+    function referenceProblem(draft) {
+      const checked = checkedReference(draft);
+      if (!checked.valid) return words('Use 1–40 English letters, numbers and hyphens for the reference. A permanent UUID cannot be used as a reference.', 'حوالے میں 1 سے 40 انگریزی حروف، اعداد اور ہائفن استعمال کریں۔ مستقل شناختی نمبر بطور حوالہ استعمال نہیں ہو سکتا۔');
+      if (checked.value && referenceConflict(draft, checked.value)) return words('This reference already belongs to another listing or recovered draft, or was used earlier. Choose a different reference; this draft is kept.', 'یہ حوالہ نمبر کسی دوسری پراپرٹی، محفوظ مسودے یا پہلے استعمال شدہ حوالوں میں موجود ہے۔ دوسرا حوالہ لکھیں؛ یہ مسودہ محفوظ ہے۔');
+      return '';
+    }
+    function referenceNote(draft) {
+      if (draft.sourceKey) return words('This listing keeps its original reference and permanent identity. Edit its details, then Apply and Publish.', 'اس پراپرٹی کا اصل حوالہ اور مستقل شناخت برقرار رہیں گے۔ تفصیلات بدل کر شامل اور شائع کریں۔');
+      if (!draft.property.id) return words('No reference assigned yet. Enter your own unique reference below, or leave it blank for an automatic JEA number after Apply.', 'ابھی حوالہ نمبر نہیں ملا۔ نیچے اپنا منفرد حوالہ لکھیں، یا شامل کرنے پر خودکار JEA نمبر کے لیے خالی چھوڑیں۔');
+      return draft.manualReference ? words('Your chosen reference stays in this local draft until Apply succeeds. Publish makes the listing public.', 'آپ کا منتخب حوالہ کامیابی سے شامل کرنے تک مقامی مسودے میں ہے۔ شائع کرنے پر پراپرٹی پبلک ہوگی۔') : words('This reference was reserved by an earlier draft. It is kept unless you edit it before Apply; this draft is not published.', 'یہ حوالہ نمبر پہلے مسودے کے لیے رکھا گیا تھا۔ شامل کرنے سے پہلے آپ کے بدلنے تک برقرار ہے؛ مسودہ شائع نہیں ہوا۔');
+    }
     // Plan on a copy. Add, Save draft and rejected Apply must never consume a
     // reference. Older reserved draft IDs and the high-water mark stay intact.
     function referencePlan(draft) {
       const content = propertyContent(), settings = content.propertySettings || {};
       let number = Math.max(1, Number.isSafeInteger(settings.nextReference) ? settings.nextReference : 1);
-      const sameReference = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toUpperCase() === b.toUpperCase();
-      const id = draft.property.id || '';
-      if (id && (content.gallery.some(p => sameReference(p.id, id) && (!draft.sourceKey || key(p) !== draft.sourceKey)) || state.drafts.some(item => item !== draft && sameReference(item.property.id, id)))) {
-        throw Error(words('This reference already belongs to another listing or recovered draft. Your draft is kept. Open the existing listing and review its details before applying changes.', 'یہ حوالہ نمبر کسی دوسری پراپرٹی یا بحال شدہ مسودے میں موجود ہے۔ آپ کا مسودہ محفوظ ہے۔ موجودہ پراپرٹی کھول کر تفصیلات کا جائزہ لیں۔'));
-      }
-      for (const property of [...content.gallery, ...state.drafts.map(item => item.property)]) {
-        const match = /^JEA-(\d+)$/i.exec(property.id || '');
+      const problem = referenceProblem(draft); if (problem) throw Error(problem);
+      const id = checkedReference(draft).value;
+      const reserved = (settings.referenceReservations || []).map(item => ({ id: item.reference }));
+      for (const property of [...content.gallery, ...state.drafts.map(item => item.property), ...reserved]) {
+        const match = /^JEA(\d+)$/i.exec(referenceKey(property.id));
         if (match && Number.isSafeInteger(Number(match[1]))) number = Math.max(number, Number(match[1]) + 1);
       }
       if (!Number.isSafeInteger(number) || (!id && !Number.isSafeInteger(number + 1))) throw Error(words('Reference limit reached. Keep this draft and contact the site administrator.', 'حوالہ نمبروں کی حد پوری ہو گئی ہے۔ مسودہ محفوظ رکھیں اور ایڈمن سے رابطہ کریں۔'));
@@ -91,8 +115,9 @@
     function issues(draft) {
       // New drafts have no public reference yet. Use a validation-only marker;
       // the real candidate is allocated and fully validated atomically in Apply.
-      const candidate = !draft.sourceKey && !draft.property.id ? { ...draft.property, id: 'JEA-PENDING' } : draft.property;
+      const candidate = !draft.sourceKey ? { ...draft.property, id: checkedReference(draft).value || 'JEA-PENDING' } : draft.property;
       const result = details()?.validateListing(candidate, { requireReady: true }) || [];
+      const referenceError = referenceProblem(draft); if (referenceError) result.unshift({ field: 'id', messageEn: referenceError, messageUr: referenceError });
       for (const field of Object.keys(draft.rawNumbers || {})) result.unshift({ field, messageEn: field.startsWith('details.') ? 'Enter a non-negative number, or leave this value empty if unknown.' : 'Enter a positive number, or leave this value empty if unknown.', messageUr: 'درست عدد لکھیں، یا نامعلوم قدر خالی چھوڑ دیں۔' });
       if (!propertyContent().categories.some(item => item.id === draft.property.category)) result.push({ field: 'category', messageEn: 'Choose an existing category.', messageUr: 'موجودہ قسم منتخب کریں۔' });
       if (root.JSA_CATEGORIES) result.push(...root.JSA_CATEGORIES.validateDetails(root.JSA_CATEGORIES.getCategory(propertyContent(), draft.property.category), draft.property.details));
@@ -129,19 +154,25 @@
       if (draft.sourceKey && (index < 0 || JSON.stringify(content.gallery[index]) !== draft.sourceFingerprint)) {
         showIssues(draft, [{ field: 'caption', messageEn: 'This listing changed after the draft was started. Download your draft, discard it, and reopen the current listing before applying.', messageUr: 'مسودہ شروع ہونے کے بعد یہ پراپرٹی بدل گئی ہے۔ مسودہ ڈاؤن لوڈ کریں، اسے ہٹائیں اور موجودہ پراپرٹی دوبارہ کھولیں۔' }]); return;
       }
+      if (draft.sourceKey && (draft.property.id !== content.gallery[index].id || draft.property.uid !== content.gallery[index].uid)) {
+        showIssues(draft, [{ field: 'id', messageEn: 'An applied listing keeps its reference and permanent ID. Discard this edit draft and reopen the listing to edit its details.', messageUr: 'شامل پراپرٹی کا حوالہ اور مستقل شناخت تبدیل نہیں ہو سکتی۔ یہ ترمیمی مسودہ ہٹا کر پراپرٹی دوبارہ کھولیں اور تفصیلات بدلیں۔' }]); return;
+      }
       let reference; try { reference = referencePlan(draft); } catch (error) { showIssues(draft, [{ field: 'id', messageEn: error.message, messageUr: error.message }]); return; }
       const candidate = { ...draft.property, id: reference.id };
       const property = details()?.normalizeProperty(candidate) || clone(candidate);
       property.updated = new Date().toISOString().slice(0, 10);
       const next = clone(content); if (index >= 0) next.gallery[index] = property; else next.gallery.unshift(property);
       next.propertySettings ||= {}; next.propertySettings.nextReference = reference.nextReference;
-      try { root.JSA_MODEL.validate(next); } catch (error) { showIssues(draft, [{ field: 'category', messageEn: error.message, messageUr: error.message }]); return; }
+      next.propertySettings.referenceReservations ||= [];
+      if (!next.propertySettings.referenceReservations.some(item => referenceKey(item.reference) === referenceKey(property.id) && referenceKey(item.propertyKey) === referenceKey(key(property)))) next.propertySettings.referenceReservations.push({ reference: property.id, propertyKey: key(property) });
+      try { root.JSA_MODEL.validate(next); } catch (error) { showIssues(draft, [{ field: /reference/i.test(error.message) ? 'id' : 'category', messageEn: error.message, messageUr: error.message }]); return; }
       if (index >= 0) {
         const current = content.gallery[index]; const keep = new Set(photoUrls(property));
         photoUrls(current).filter(url => !keep.has(url)).forEach(url => ctx.queueRemovedImage(url));
         content.gallery[index] = property;
       } else content.gallery.unshift(property);
       content.propertySettings ||= {}; content.propertySettings.nextReference = reference.nextReference;
+      content.propertySettings.referenceReservations = next.propertySettings.referenceReservations;
       state.drafts = state.drafts.filter(item => item !== draft); state.selectedKey = ''; lastApplied = property.id;
       ctx.changed(); ctx.onDraftChange(); renderList(); renderEditor();
       ctx.onViewClosed?.();
@@ -207,7 +238,8 @@
         if (['ready', 'published'].includes(state.filters.status) && ((row.draft && !row.draft.sourceKey) || publicationState(row.property, publication) !== state.filters.status)) return false;
         if (['available', 'sold'].includes(state.filters.status) && p.status !== state.filters.status) return false;
         const haystack = norm([p.id, p.caption?.en, p.caption?.ur, p.area?.en, p.area?.ur, details()?.locationText(p, 'en'), details()?.locationText(p, 'ur'), ...(p.keywords || [])].join(' '));
-        return terms.every(term => haystack.includes(term));
+        const ref = referenceKey(p.id);
+        return terms.every(term => haystack.includes(term) || (referenceKey(term) && ref.includes(referenceKey(term))));
       });
       const pages = Math.max(1, Math.ceil(filtered.length / pageSize)); state.page = Math.min(pages, Math.max(1, state.page));
       if (!filtered.length) listBox.append(el('p', words('No matching listings. Clear the filters or add a property.', 'کوئی پراپرٹی نہیں ملی۔ فلٹر ہٹائیں یا نئی پراپرٹی شامل کریں۔'), 'property-list-empty'));
@@ -238,7 +270,7 @@
       }
       editBox.append(button(words('← All properties', 'تمام پراپرٹیز'), () => { if (ctx.onBackToList) return ctx.onBackToList(); state.selectedKey = ''; renderList(); renderEditor(); }, 'property-editor-back'));
       const p = draft.property, header = el('div', '', 'property-edit-heading'); header.append(el('h2', p.id || words('New property draft', 'نئی پراپرٹی کا مسودہ')), el('span', words('Local draft', 'مقامی مسودہ'), 'badge')); editBox.append(header);
-      editBox.append(el('p', !p.id ? words('No reference assigned yet. Apply a complete listing to get its JEA number; Publish makes it public.', 'ابھی حوالہ نمبر نہیں ملا۔ مکمل پراپرٹی شامل کرنے پر JEA نمبر ملے گا؛ شائع کرنے پر پبلک ہوگی۔') : !draft.sourceKey ? words('This reference was reserved by an earlier draft. It is kept for this property; the draft is not published.', 'یہ حوالہ نمبر پہلے مسودے کے لیے رکھا گیا تھا۔ اسی پراپرٹی کے لیے برقرار ہے؛ مسودہ شائع نہیں ہوا۔') : words('You are editing a local draft of this listing. Apply and Publish to update the website.', 'آپ اس پراپرٹی کا مقامی مسودہ بدل رہے ہیں۔ ویب سائٹ اپ ڈیٹ کرنے کے لیے شامل اور شائع کریں۔'), 'property-reference-note note'));
+      editBox.append(el('p', referenceNote(draft), 'property-reference-note note'));
       const tabs = el('div', '', 'property-steps'); tabs.setAttribute('aria-label', words('Editor sections', 'ایڈیٹر کے حصے'));
       const steps = [['basic', 'Details', 'تفصیلات'], ['location', 'Location', 'علاقہ'], ['pricing', 'Price & area', 'قیمت و رقبہ'], ['photos', 'Poster', 'پوسٹر'], ['review', 'Review', 'جائزہ']];
       for (const [id, en, ur] of steps) { const item = button(words(en, ur), () => { if (state.step === id || (ctx.beforeNavigate && !ctx.beforeNavigate())) return; state.step = id; renderEditor(); ctx.onViewChange?.('step'); }); item.setAttribute('aria-pressed', String(state.step === id)); tabs.append(item); } editBox.append(tabs);
@@ -265,6 +297,7 @@
       parent.append(grid);
     }
     function basic(parent, draft) {
+      referenceField(parent, draft);
       root.JSA_PROPERTY_INTAKE_PANEL?.mount(parent, { draft, getContent: propertyContent, getLanguage: lang, onChange: touch,
         refresh: () => { renderEditor(); ctx.onViewChange?.('step'); }, isBusy: ctx.isBusy, message: ctx.message });
       const p = draft.property; bilingual(parent, draft, 'caption', words('Title', 'عنوان'));
@@ -279,6 +312,40 @@
       bilingual(more, draft, 'type', words('Specific property type', 'پراپرٹی کی مزید قسم'));
       const wrap = el('label', words('Search words, separated by commas', 'تلاش کے الفاظ، کوما سے الگ کریں')), keywords = el('input'); keywords.value = (p.keywords || []).join(', '); keywords.dataset.propertyField = 'keywords'; keywords.addEventListener('input', () => { p.keywords = keywords.value.split(/[,،]/).map(word => word.trim()).filter(Boolean); touch(draft); }); wrap.append(keywords); more.append(wrap);
       parent.append(more); specialistFields(parent, draft);
+    }
+    function referenceField(parent, draft) {
+      const p = draft.property, locked = !!draft.sourceKey, panel = el('div', '', 'property-reference-field');
+      const label = el('label', words('Property reference', 'پراپرٹی کا حوالہ نمبر'));
+      const row = el('div', '', 'property-reference-controls'), input = el('input'); input.type = 'text'; input.id = 'property-reference-input'; input.dataset.propertyField = 'id'; input.value = p.id || ''; input.dir = 'ltr'; input.autocomplete = 'off'; input.spellcheck = false; input.maxLength = 80; input.readOnly = locked;
+      input.placeholder = locked ? '' : words('e.g. JEA-001, PUMP-001 or 001', 'مثلاً JEA-001، PUMP-001 یا 001');
+      label.htmlFor = input.id;
+      const help = el('small', locked ? words('Fixed after Apply so enquiries and shared links keep the same property. Other details remain editable.', 'شامل کرنے کے بعد حوالہ مستقل ہے تاکہ رابطے اور مشترک لنکس اسی پراپرٹی کے رہیں۔ دوسری تفصیلات بدل سکتے ہیں۔') : words('Optional: 1–40 English letters, digits or hyphens. Leave blank for automatic JEA numbering. Leading zeros are kept.', 'اختیاری: 1 سے 40 انگریزی حروف، اعداد یا ہائفن۔ خودکار JEA نمبر کے لیے خالی چھوڑیں۔ شروع کے صفر برقرار رہتے ہیں۔'), 'note'); help.id = 'property-reference-help';
+      const status = el('small', '', 'property-reference-status'); status.id = 'property-reference-status'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true'); input.setAttribute('aria-describedby', help.id + ' ' + status.id);
+      const copy = button(words('Copy reference', 'حوالہ کاپی کریں'), async () => {
+        const value = checkedReference(draft).value; if (!value || referenceProblem(draft)) return;
+        try {
+          if (!root.navigator?.clipboard?.writeText) throw Error('Clipboard unavailable');
+          await root.navigator.clipboard.writeText(value); ctx.message(words('Reference copied.', 'حوالہ نمبر کاپی ہو گیا۔'));
+        } catch (_) {
+          input.focus(); input.select(); ctx.message(words('Automatic copy is unavailable. The reference is selected; use Copy on your device or Ctrl+C.', 'خودکار کاپی دستیاب نہیں۔ حوالہ منتخب ہے؛ اپنے آلے پر کاپی یا Ctrl+C استعمال کریں۔'), true);
+        }
+      }, 'property-reference-copy');
+      function update() {
+        const checked = checkedReference(draft), problem = referenceProblem(draft);
+        input.setAttribute('aria-invalid', String(!!problem)); status.dataset.error = String(!!problem);
+        status.textContent = problem || (locked ? words('Saved reference', 'محفوظ حوالہ نمبر') : !checked.value ? words('An automatic number will be assigned after a successful Apply.', 'کامیابی سے شامل کرنے کے بعد خودکار نمبر ملے گا۔') : words('Available reference: ', 'دستیاب حوالہ نمبر: ') + checked.value);
+        copy.disabled = !!problem || !checked.value;
+        const heading = editBox?.querySelector('.property-edit-heading h2'); if (heading) heading.textContent = p.id || words('New property draft', 'نئی پراپرٹی کا مسودہ');
+        const note = editBox?.querySelector('.property-reference-note'); if (note) note.textContent = referenceNote(draft);
+      }
+      if (!locked) {
+        input.addEventListener('input', () => { p.id = input.value; draft.manualReference = true; touch(draft); update(); });
+        input.addEventListener('blur', () => {
+          if (!draft.manualReference) return;
+          const checked = checkedReference(draft); if (checked.valid && p.id !== checked.value) { p.id = checked.value; input.value = checked.value; touch(draft); } update();
+        });
+      }
+      row.append(input, copy); panel.append(label, row, help, status); parent.append(panel); update();
     }
     function specialistFields(parent, draft) {
       const p = draft.property, fields = root.JSA_CATEGORIES?.fieldsFor(propertyContent(), p.category) || []; p.details ||= {};
@@ -384,7 +451,7 @@
       const content = propertyContent(); content.propertySettings ||= {}; const settings = content.propertySettings; settings.serviceCities ||= []; settings.customLocations ||= [];
       const panel = el('details', '', 'property-settings card'); panel.append(el('summary', words('Property defaults & locations', 'پراپرٹی کی عمومی اور لوکیشن سیٹنگز')));
       const referenceHelp = el('details', '', 'property-more-fields'); referenceHelp.append(el('summary', words('How references and local drafts work', 'حوالہ نمبر اور مقامی مسودے کیسے کام کرتے ہیں؟')));
-      referenceHelp.append(el('p', words('A JEA reference identifies an applied listing, not the number of published properties. New local drafts do not use a number. Apply assigns one only after validation; Publish sends the listing online. Earlier reserved references and any gaps are preserved so old references never point to another property.', 'JEA نمبر شامل پراپرٹی کی پہچان ہے، شائع شدہ پراپرٹیز کی گنتی نہیں۔ نئے مقامی مسودے نمبر استعمال نہیں کرتے۔ درست مکمل تفصیل شامل کرنے پر نمبر ملتا ہے؛ شائع کرنے پر پراپرٹی آن لائن جاتی ہے۔ پہلے رکھے گئے نمبر اور درمیان کا خلا برقرار رہتے ہیں تاکہ پرانا نمبر کسی دوسری پراپرٹی کو نہ ملے۔')));
+      referenceHelp.append(el('p', words('Choose your own unique reference for a new listing, or leave it blank for an automatic JEA number. Apply checks current listings, local drafts and recorded used references, then fixes the reference for this property; Publish sends it online. Recorded references stay reserved after deletion. The automatic counter is not a count of published properties, and earlier gaps stay intact. References deleted before this update cannot be reconstructed; avoid reusing those old shared codes.', 'نئی پراپرٹی کے لیے اپنا منفرد حوالہ لکھیں یا خودکار JEA نمبر کے لیے خالی چھوڑیں۔ شامل کرتے وقت موجودہ پراپرٹیز، مقامی مسودوں اور محفوظ استعمال شدہ حوالوں سے جانچ ہو کر حوالہ مستقل ہو جاتا ہے؛ شائع کرنے پر پراپرٹی آن لائن جاتی ہے۔ محفوظ حوالے حذف کے بعد بھی کسی دوسری پراپرٹی کو نہیں ملتے۔ خودکار نمبر شائع شدہ پراپرٹیز کی گنتی نہیں، اس لیے پہلے کا خلا برقرار رہتا ہے۔ اس اپ ڈیٹ سے پہلے حذف شدہ حوالے خود واپس نہیں مل سکتے؛ ایسے پرانے مشترک نمبر دوبارہ استعمال نہ کریں۔')));
       referenceHelp.append(el('p', words('Use Local drafts above to resume or individually discard unfinished work. These drafts stay on this browser; after reload choose Restore draft when offered. Backup & restore → Download local drafts saves a recovery copy.', 'نامکمل کام دوبارہ کھولنے یا الگ الگ ہٹانے کے لیے اوپر مقامی مسودے استعمال کریں۔ یہ اسی براؤزر میں رہتے ہیں؛ دوبارہ کھولنے پر بحال کرنے کا پیغام آئے تو بحال کریں۔ بیک اپ میں مقامی مسودے ڈاؤن لوڈ کر کے نقل محفوظ کریں۔'))); panel.append(referenceHelp);
       panel.append(selectInput(words('Default marla size for new drafts', 'نئے مسودوں کے لیے مرلے کا عمومی سائز'), [['', words('Ask for each listing', 'ہر پراپرٹی میں الگ مقرر کریں')], ['225', '225 sq ft'], ['250', '250 sq ft'], ['272.25', '272.25 sq ft']], settings.defaultMarlaSqft || '', value => { settings.defaultMarlaSqft = value ? Number(value) : null; ctx.changed(); }));
       panel.append(el('p', words('Changing a default never changes existing listings. Confirm each property’s measurement convention.', 'عمومی سائز بدلنے سے پرانی پراپرٹیز نہیں بدلیں گی۔ ہر پراپرٹی کی پیمائش تصدیق کریں۔'), 'note'));

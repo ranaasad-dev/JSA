@@ -707,3 +707,21 @@ html[dir=rtl] #admin-back .ui-icon { transform:scaleX(-1); }
   .publish-bar[data-editing=true]>.actions>button { padding-inline:5px; font-size:11px; }
   .property-reference-note { font-size:11px; }
 }
+
+/* Manual property references: one compact field, readable in both languages. */
+.property-reference-field { min-width:0; margin-block:0 20px; padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--surface-soft); }
+.property-reference-field>label { margin-bottom:8px; color:var(--ink); }
+.property-reference-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; }
+.property-reference-controls input { min-width:0; width:100%; margin:0; direction:ltr; text-align:left; font-family:Arial,sans-serif; }
+.property-reference-controls input[readonly] { background:var(--white); color:var(--ink); }
+.property-reference-controls input[aria-invalid=true] { border-color:var(--danger); }
+.property-reference-copy { min-height:44px; margin:0; white-space:normal; }
+.property-reference-field>.note,.property-reference-status { display:block; margin-top:8px; line-height:1.8; overflow-wrap:anywhere; }
+.property-reference-status { color:var(--ink); font-size:12px; }
+.property-reference-status[data-error=true] { color:var(--danger); }
+.property-edit-heading h2 { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:600px) {
+  .property-reference-field { padding:12px; }
+  .property-reference-controls { grid-template-columns:minmax(0,1fr); }
+  .property-reference-copy { justify-self:start; max-width:100%; }
+}
