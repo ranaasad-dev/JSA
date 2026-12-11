@@ -204,7 +204,7 @@
     function mount(target) {
       disposeCombos(); container = target;
       const head = el('div', '', 'property-toolbar sticky-search');
-      head.append(button(words('+ Add property', '+ پراپرٹی شامل کریں'), add, 'primary'));
+      const addButton = button(words('+ Add property', '+ پراپرٹی شامل کریں'), add, 'primary'); addButton.dataset.addProperty = 'true'; head.append(addButton);
       draftsButton = button('', showDrafts, 'property-drafts-button'); head.append(draftsButton);
       count = el('span', '', 'property-admin-count'); count.setAttribute('role', 'status'); head.append(count); target.append(head);
       const layout = el('div', '', 'property-workspace'), aside = el('section', '', 'property-list-panel'); aside.setAttribute('aria-label', words('Property listings', 'پراپرٹی فہرست'));

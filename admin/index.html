@@ -14,18 +14,19 @@
     (()=>{let appReady=false,failed=false,slow=false;const loaded=new Set(),root=document.documentElement;
       function status(){const panel=document.getElementById('admin-loading');if(!panel)return;const hint=document.getElementById('admin-loading-slow');if(failed){panel.hidden=false;panel.setAttribute('aria-busy','false');panel.querySelector('h1').textContent='Admin could not finish loading / ایڈمن لوڈ نہیں ہو سکا';panel.querySelector('p').textContent='Check your connection and retry. Your saved website data has not been changed. / کنکشن چیک کر کے دوبارہ کوشش کریں۔ محفوظ ڈیٹا تبدیل نہیں ہوا۔';hint.hidden=true;}else if(slow)hint.hidden=false;}
       function fail(){if(!root.hasAttribute('data-admin-boot'))return;failed=true;root.dataset.adminBoot='error';clearTimeout(deadline);status();}
-      function reveal(){if(failed){status();return;}if(appReady&&loaded.size===4){clearTimeout(deadline);clearTimeout(slowTimer);root.removeAttribute('data-admin-boot');}else status();}
+      function reveal(){if(failed){status();return;}if(appReady&&[...document.querySelectorAll('link[data-admin-style]')].every(link=>loaded.has(link.dataset.adminStyle))){clearTimeout(deadline);clearTimeout(slowTimer);root.removeAttribute('data-admin-boot');}else status();}
       const slowTimer=setTimeout(()=>{slow=true;status();},3500),deadline=setTimeout(fail,25000);
       window.JSA_ADMIN_STARTUP={styleLoaded:link=>{loaded.add(link.dataset.adminStyle);reveal();},complete:()=>{appReady=true;reveal();},fail};
       window.addEventListener('error',event=>{if(event.target?.matches?.('script[data-admin-essential],link[data-admin-style]')||event.target===window)fail();},true);
       document.addEventListener('DOMContentLoaded',status);
     })();
   </script>
-  <link rel="stylesheet" href="admin.css?v=20261211-manual-reference" media="print" data-admin-style="main" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
+  <link rel="stylesheet" href="admin.css?v=20261211-share-preview" media="print" data-admin-style="main" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
+  <link rel="stylesheet" href="share-preview-admin.css?v=20261211-share-preview" media="print" data-admin-style="share-preview" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
   <link rel="stylesheet" href="../assets/css/location-options.css?v=20261208-complete" media="print" data-admin-style="locations" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
   <link rel="stylesheet" href="../assets/css/feedback.css?v=20261208-complete" media="print" data-admin-style="feedback" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
   <link rel="stylesheet" href="../assets/css/engagement.css?v=20261208-complete" media="print" data-admin-style="engagement" onload="this.media='all';window.JSA_ADMIN_STARTUP.styleLoaded(this)" onerror="window.JSA_ADMIN_STARTUP.fail()">
-  <script defer data-admin-essential src="../assets/js/supabase-config.js"></script>
+  <script defer data-admin-essential src="../assets/js/supabase-config.js?v=20261211-share-preview"></script>
   <script defer data-admin-essential src="../assets/js/branding.js?v=20261208-complete"></script>
   <script defer data-admin-essential src="../assets/vendor/supabase.js"></script>
   <script defer data-admin-essential src="../assets/js/site-content.js"></script>
@@ -34,20 +35,21 @@
   <script defer data-admin-essential src="../assets/js/property-details.js?v=20261211-manual-reference"></script>
   <script defer data-admin-essential src="../assets/js/category-model.js?v=20261208-complete"></script>
   <script defer data-admin-essential src="../assets/js/content-model.js?v=20261211-manual-reference"></script>
-  <script defer data-admin-essential src="../assets/js/media-tools.js?v=20261208-complete"></script>
+  <script defer data-admin-essential src="../assets/js/media-tools.js?v=20261211-share-preview"></script>
   <script defer data-admin-essential src="../assets/js/location-options.js?v=20261208-complete"></script>
   <script defer data-admin-essential src="../assets/js/archive-tools.js?v=20261208-complete"></script>
   <script defer data-admin-essential src="draft-store.js?v=20261208-complete"></script>
   <script defer src="property-intake.js?v=20261211-poster-details"></script>
   <script defer src="property-intake-panel.js?v=20261211-poster-details"></script>
-  <script defer data-admin-essential src="property-editor.js?v=20261211-manual-reference"></script>
+  <script defer data-admin-essential src="property-editor.js?v=20261211-share-preview"></script>
   <script defer data-admin-essential src="category-admin.js?v=20261208-nav-loading"></script>
   <script defer data-admin-essential src="poster-admin.js?v=20261208-editor-reference"></script>
   <script defer data-admin-essential src="feedback-admin.js?v=20261208-nav-loading"></script>
   <script defer data-admin-essential src="analytics-admin.js?v=20261208-nav-loading"></script>
   <script defer data-admin-essential src="backup-tools.js?v=20261208-complete"></script>
   <script defer data-admin-essential src="admin-shell.js?v=20261208-nav-loading"></script>
-  <script defer data-admin-essential src="admin.js?v=20261211-manual-reference"></script>
+  <script defer data-admin-essential src="share-preview-admin.js?v=20261211-share-preview"></script>
+  <script defer data-admin-essential src="admin.js?v=20261211-share-preview"></script>
 </head>
 <body>
   <a class="skip-link" href="#editor" hidden>Skip to editor</a>
@@ -135,6 +137,10 @@
           <button id="reload" type="button">Reload</button>
           <button id="export" type="button">Backup</button>
           <button class="primary" id="publish" type="button">Publish changes</button>
+        </div>
+        <div id="editor-action-status" class="editor-action-status" hidden>
+          <span id="editor-action-reason" role="status" aria-live="polite"></span>
+          <button id="review-saved-draft" type="button" hidden>Review saved draft</button>
         </div>
       </div>
       <p id="draft-state" class="draft-status" role="status" aria-live="polite"></p>

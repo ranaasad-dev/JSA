@@ -52,6 +52,24 @@ async function boot({url='https://example.test/JSA/gallery.html',page='gallery.h
 function submit(env){env.w.document.querySelector('#property-search').dispatchEvent(new env.w.Event('submit',{bubbles:true,cancelable:true}));}
 const domTest=(name,fn)=>test(name,{skip:!JSDOM},fn);
 
+domTest('published preview updates OG and Twitter together, removes stale duplicates and keeps title text inert',async()=>{
+ const src='https://images.example.test/current-share.jpg';
+ const e=await boot({configure:(C,w)=>{
+  C.seo={title:bi('Joyia <img src=x onerror=alert(1)>','جوئیہ کا تعارف'),description:bi('Updated sharing description','نئی تفصیل'),shareImage:src,shareImageWidth:1200,shareImageHeight:630,shareImageType:'image/jpeg'};
+  const duplicate=w.document.createElement('meta');duplicate.setAttribute('property','og:image');duplicate.content='https://images.example.test/old.jpg';w.document.head.append(duplicate);
+  const old=w.document.createElement('meta');old.setAttribute('property','og:image:secure_url');old.content='https://images.example.test/deleted.jpg';w.document.head.append(old);
+ }});
+ try{
+  const d=e.w.document;
+  assert.equal(d.querySelectorAll('meta[property="og:image"]').length,1);assert.equal(d.querySelector('meta[property="og:image"]').content,src);assert.equal(d.querySelector('meta[name="twitter:image"]').content,src);
+  assert.equal(d.querySelector('meta[property="og:image:secure_url"]'),null);assert.equal(d.querySelector('meta[property="og:image:width"]').content,'1200');assert.equal(d.querySelector('meta[property="og:image:height"]').content,'630');
+  assert.equal(d.querySelector('meta[property="og:title"]').content,e.C.seo.title.en);assert.equal(d.querySelector('meta[name="twitter:title"]').content,e.C.seo.title.en);assert.equal(d.head.querySelector('img'),null);
+  d.querySelector('#language').click();assert.equal(d.querySelector('meta[property="og:title"]').content,e.C.seo.title.ur);assert.equal(d.querySelector('meta[name="twitter:description"]').content,e.C.seo.description.ur);
+  e.C.seo.shareImage='';d.dispatchEvent(new e.w.Event('jsa:content-updated'));
+  assert.equal(d.querySelector('meta[property="og:image"]'),null);assert.equal(d.querySelector('meta[name="twitter:image"]'),null);assert.equal(d.querySelector('meta[property="og:image:width"]'),null);assert.equal(d.querySelector('meta[property="og:image:type"]'),null);assert.equal(d.querySelector('meta[name="twitter:card"]').content,'summary');
+ }finally{e.close();}
+});
+
 domTest('gallery starts compact, loads thumbnails, and never lists a draft',async()=>{
  const e=await boot();try{
   assert.equal(e.w.document.querySelector('#property-search-panel').hidden,true);

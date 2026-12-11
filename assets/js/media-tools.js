@@ -200,6 +200,40 @@
     return {full, thumbnail};
   }
 
+  // Social previews use a dedicated JPG canvas. Contain the whole poster so
+  // contact details and text are never cropped by our preparation step.
+  async function prepareShareImage(file) {
+    const inputType = typeof file?.type === 'string' ? file.type.toLowerCase() : '';
+    if (!imageTypes.has(inputType)) throw new Error('Use JPG, PNG or WebP images.');
+    if (!Number.isFinite(file.size) || file.size <= 0 || file.size > MAX_INPUT_BYTES) throw new Error('Please choose an image no larger than 20 MB.');
+    if (typeof globalThis.createImageBitmap !== 'function' || !globalThis.document?.createElement) throw new Error('Image processing is unavailable in this browser.');
+    const bitmap = await globalThis.createImageBitmap(file);
+    let canvas;
+    try {
+      const width = bitmap.width, height = bitmap.height;
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width * height > MAX_DECODED_PIXELS) throw new Error('Please choose an image with no more than 32 million pixels.');
+      canvas = globalThis.document.createElement('canvas');
+      canvas.width = 1200; canvas.height = 630;
+      const context = canvas.getContext('2d', {alpha: false});
+      if (!context) throw new Error('Image processing is unavailable in this browser.');
+      context.fillStyle = '#f6f3ec';
+      context.fillRect(0, 0, 1200, 630);
+      const scale = Math.min(1200 / width, 630 / height);
+      const outputWidth = Math.max(1, Math.round(width * scale));
+      const outputHeight = Math.max(1, Math.round(height * scale));
+      context.drawImage(bitmap, Math.floor((1200 - outputWidth) / 2), Math.floor((630 - outputHeight) / 2), outputWidth, outputHeight);
+      const blob = await new Promise((resolve, reject) => {
+        try { canvas.toBlob(resolve, 'image/jpeg', .88); }
+        catch (error) { reject(error); }
+      });
+      if (!blob || blob.type !== 'image/jpeg' || !Number.isFinite(blob.size) || blob.size <= 0 || blob.size > MAX_OUTPUT_BYTES) throw new Error('Could not prepare the preview JPG. Please choose another image.');
+      return {blob, extension: 'jpg', width: 1200, height: 630, originalBytes: file.size, processed: true};
+    } finally {
+      if (typeof bitmap.close === 'function') bitmap.close();
+      if (canvas) { canvas.width = 1; canvas.height = 1; }
+    }
+  }
+
   function collectImages(content) {
     const images = new Map();
     eachImageField(content, (_parent, _key, value, field) => {
@@ -218,5 +252,5 @@
     return count;
   }
 
-  return Object.freeze({presets, localImagePath, presetForPath, collectBundledImages, replaceBundledImages, prepareImage, preparePropertyImage, collectImages, replaceImages});
+  return Object.freeze({presets, localImagePath, presetForPath, collectBundledImages, replaceBundledImages, prepareImage, preparePropertyImage, prepareShareImage, collectImages, replaceImages});
 });

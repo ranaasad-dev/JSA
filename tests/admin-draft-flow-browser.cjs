@@ -32,7 +32,7 @@ const sdk = `(() => {
       onAuthStateChange: () => {}, signOut: async () => ({ error: null })
     },
     storage: { from: bucket => ({
-      upload: async () => ({ error: null }), remove: async () => ({ error: null }),
+      upload: async () => window.__draftFlowUpload(), remove: async () => ({ error: null }),
       list: async () => ({ data: [], error: null }),
       getPublicUrl: name => ({ data: { publicUrl: window.JSA_CONFIG.url + '/storage/v1/object/public/' + bucket + '/' + name } })
     }) }
@@ -47,7 +47,8 @@ const sdk = `(() => {
     page.setDefaultTimeout(15000); pages.push(page);
     page.on('pageerror', error => errors.push(error.message));
     page.on('dialog', dialog => dialog.accept());
-    const state = { record: null, publishes: [] };
+    const state = { record: null, publishes: [], uploadWait: null };
+    await page.exposeBinding('__draftFlowUpload', () => state.uploadWait || { error: null });
     await page.exposeBinding('__draftFlowDatabase', async (_, request) => {
       if (!state.record) {
         const content = copy(request.seed); content.gallery = []; content.advertisements = [];
@@ -145,7 +146,21 @@ const sdk = `(() => {
     await page.locator('.property-editor-panel').getByRole('button', { name: 'Discard draft', exact: true }).click();
     await page.waitForFunction(() => !history.state.jsaAdminNavigation.view.editorKey);
     await page.locator('.property-summary-row').filter({ hasText: 'Unpublished trial 0' }).click();
-    await complete(page, 'First publishable property'); await apply(page);
+    // A slow upload deliberately locks Add; the sticky explanation must remain
+    // usable instead of leaving an apparently active, silent button.
+    let finishUpload;
+    fresh.state.uploadWait = new Promise(resolve => { finishUpload = resolve; });
+    const completing = complete(page, 'First publishable property');
+    try {
+      await page.locator('#editor-action-status:not([hidden])').waitFor();
+      assert.match(await page.locator('#editor-action-reason').textContent(), /wait|upload|operation|finish/i);
+      assert.equal(await page.locator('[data-add-property]').isDisabled(), true, 'Add is explicitly disabled while an upload runs');
+      assert.equal(await page.locator('#review-saved-draft').isVisible(), false, 'An upload must not offer saved-recovery actions');
+    } finally { finishUpload({ error: null }); }
+    await completing; fresh.state.uploadWait = null;
+    await page.waitForFunction(() => !document.querySelector('[data-add-property]').disabled);
+    assert.equal(await page.locator('#editor-action-status').isVisible(), false, 'Completed upload releases its explanation and Add lock');
+    await apply(page);
     assert.equal(fresh.state.record.content.gallery.length, 0, 'Apply is not Publish');
     const pendingRow = page.locator('.property-summary-row').filter({ hasText: 'First publishable property' });
     assert.equal(await pendingRow.locator('.property-row-status').textContent(), 'Ready to publish');
@@ -161,12 +176,29 @@ const sdk = `(() => {
     await page.locator('#draft-recovery:not([hidden])').waitFor();
     assert.equal(await page.locator('#editor').evaluate(el => el.inert), true, 'Pending recovery prevents editing before its explicit resolution');
     assert.equal(await page.locator('#publish').isDisabled(), true, 'Pending recovery cannot publish the empty/reset editor');
+    assert.equal(await page.locator('[data-add-property]').isDisabled(), true, 'Pending recovery makes Add visibly disabled');
+    await page.locator('#editor-action-status:not([hidden])').waitFor();
+    assert.match(await page.locator('#editor-action-reason').textContent(), /draft|recovery|restore/i);
+    const beforeReview = await recovery(page);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.locator('#review-saved-draft').click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'draft-recovery', 'The sticky review action reaches the saved-draft decision outside the inert editor');
+    assert.deepEqual(await recovery(page), beforeReview, 'Reviewing recovery must not discard, restore, replace or publish it');
+    await page.locator('#admin-language').click();
+    assert.equal(await page.locator('[data-add-property]').isDisabled(), true, 'Changing language does not release the recovery lock');
+    assert.match(await page.locator('#editor-action-reason').textContent(), /مسود|محفوظ/);
+    await page.locator('#review-saved-draft').click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'draft-recovery', 'The Urdu review action remains usable');
+    assert.deepEqual(await recovery(page), beforeReview, 'The Urdu review action preserves the same pending draft');
+    await page.locator('#admin-language').click();
     const oldRecovery = await downloadRecovery(page, 'Download draft');
     assert.equal(oldRecovery.properties.drafts.length, 1);
     assert.equal(oldRecovery.properties.drafts[0].property.caption.en, 'Unpublished trial 1');
     assert.equal(oldRecovery.properties.drafts[0].property.id, '');
     await page.getByRole('button', { name: 'Restore draft', exact: true }).click();
     await page.waitForFunction(() => !document.querySelector('#editor').inert);
+    assert.equal(await page.locator('[data-add-property]').isDisabled(), false, 'Explicit Restore re-enables Add');
+    assert.equal(await page.locator('#editor-action-status').isVisible(), false, 'The recovery explanation clears after Restore');
     await section(page, 'backup');
     const backup = await downloadRecovery(page, 'Download local drafts');
     assert.deepEqual(backup.properties.drafts, oldRecovery.properties.drafts, 'Restoring and exporting preserves every recovered draft');
@@ -215,7 +247,7 @@ const sdk = `(() => {
     assert.equal(legacy.state.record.content.propertySettings.nextReference, 11);
     assert.equal(legacy.state.record.content.gallery.find(item => item.id === 'JEA-009').uid, legacyKey);
     assert.deepEqual(errors, []);
-    console.log('PASS: repeated draft creation/discard, validation without reference consumption, Apply/Publish separation and status refresh, explicit recovery gate, backup of pending recovery, matching/stale draft recovery, and preserved legacy IDs/high-water marks.');
+    console.log('PASS: repeated draft creation/discard, validation without reference consumption, Apply/Publish separation and status refresh, visible Add locks during busy/recovery states, sticky EN/UR recovery review without data changes, backup of pending recovery, matching/stale draft recovery, and preserved legacy IDs/high-water marks.');
   } catch (error) {
     for (const page of pages.filter(item => !item.isClosed())) console.error('Admin message:', await page.locator('#message').textContent().catch(() => ''));
     console.error('Page errors:', errors); throw error;

@@ -444,9 +444,22 @@ function render(){
  document.querySelectorAll('[data-nav]').forEach(e=>{if(e.dataset.nav===document.body.dataset.page)e.setAttribute('aria-current','page')});
  document.title=(document.body.dataset.page==='owner'?tr(C.owner):document.body.dataset.page==='advertisements'?(lang==='ur'?'اشتہارات':'Advertisements'):tr(C.labels[document.body.dataset.page]))+' | '+tr(C.seo.title);
  document.querySelector('meta[name="description"]').content=tr(C.seo.description);
- document.querySelectorAll('meta[property="og:title"]').forEach(e=>e.content=tr(C.seo.title));
- document.querySelectorAll('meta[property="og:description"]').forEach(e=>e.content=tr(C.seo.description));
- document.querySelectorAll('meta[property="og:image"]').forEach(e=>e.content=new URL(C.seo.shareImage,document.baseURI).href);
+ // Keep browser-side metadata aligned too. Social fetchers receive these values
+ // in the initial HTML from the Netlify preview handler, before JavaScript runs.
+ const shareMeta=(attribute,key,value)=>{
+  const matches=[...document.querySelectorAll('meta['+attribute+'="'+key+'"]')];
+  if(value===null){matches.forEach(el=>el.remove());return;}
+  const item=matches.shift()||document.createElement('meta');item.setAttribute(attribute,key);item.content=String(value);matches.forEach(el=>el.remove());if(!item.isConnected)document.head.append(item);
+ };
+ for(const [attribute,prefix]of [['property','og:'],['name','twitter:']]){
+  shareMeta(attribute,prefix+'title',tr(C.seo.title));shareMeta(attribute,prefix+'description',tr(C.seo.description));
+  shareMeta(attribute,prefix+'image',C.seo.shareImage?new URL(C.seo.shareImage,document.baseURI).href:null);
+ }
+ shareMeta('property','og:image:secure_url',null);
+ const hasShareDimensions=Boolean(C.seo.shareImage)&&Number.isInteger(C.seo.shareImageWidth)&&Number.isInteger(C.seo.shareImageHeight)&&C.seo.shareImageWidth>0&&C.seo.shareImageHeight>0&&C.seo.shareImageWidth<=10000&&C.seo.shareImageHeight<=10000;
+ shareMeta('property','og:image:width',hasShareDimensions?C.seo.shareImageWidth:null);shareMeta('property','og:image:height',hasShareDimensions?C.seo.shareImageHeight:null);
+ shareMeta('property','og:image:type',C.seo.shareImage&&['image/jpeg','image/png','image/webp'].includes(C.seo.shareImageType)?C.seo.shareImageType:null);
+ shareMeta('name','twitter:card',C.seo.shareImage?'summary_large_image':'summary');
  document.querySelectorAll('[data-business-email]').forEach(e=>{e.hidden=!C.email;e.textContent=C.email;e.href='mailto:'+C.email});
  document.querySelectorAll('.memorial-nav img').forEach(e=>setImageSource(e,enabled('memorial')?C.remembrance.icon:''));
  document.querySelectorAll('.quran-arabic-main').forEach(e=>e.textContent=C.remembrance.arabicVerse);

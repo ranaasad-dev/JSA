@@ -720,6 +720,13 @@ html[dir=rtl] #admin-back .ui-icon { transform:scaleX(-1); }
 .property-reference-status { color:var(--ink); font-size:12px; }
 .property-reference-status[data-error=true] { color:var(--danger); }
 .property-edit-heading h2 { min-width:0; overflow-wrap:anywhere; }
+/* Recovery and uploads explain why Add is temporarily unavailable. The action
+   stays outside the inert editor, on the existing sticky publish surface. */
+.editor-action-status { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; min-width:0; padding:9px 12px; border:1px solid var(--gold); border-radius:9px; background:var(--surface-soft); color:var(--ink); line-height:1.7; }
+.editor-action-status[hidden],#review-saved-draft[hidden] { display:none!important; }
+#editor-action-reason { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; }
+.publish-bar #review-saved-draft { flex:0 1 auto; min-height:44px; max-width:100%; color:var(--ink); background:var(--white); border-color:var(--gold); white-space:normal; }
+[data-add-property]:disabled { opacity:.55; cursor:not-allowed; }
 @media(max-width:600px) {
   .property-reference-field { padding:12px; }
   .property-reference-controls { grid-template-columns:minmax(0,1fr); }

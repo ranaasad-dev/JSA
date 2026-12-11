@@ -7,6 +7,7 @@ const clone=M.clone,bi=M.bi;
 const replacedImages=new Set();
 const propertySearchDrafts=new WeakMap();
 let recoveryStore=null,recoveryCandidate=null,recoveryTimer=0,recoveryError=false,publishedContent=null;
+let sharePreviewView=null;
 // Restoring old content must keep references already assigned by this website.
 // This changes reference bookkeeping only; each restore keeps its existing review
 // and validation flow before anything is published.
@@ -25,7 +26,7 @@ function restoreEditors(item){propertyEditor?.restore(item.properties);posterEdi
 function resetEditors(){propertyEditor?.reset();posterEditor?.reset();categoryEditor?.reset();}
 let controlQuery='';
 const controlOpenGroups=new Set(['pages']);
-const sections=[['overview','Overview','جائزہ'],['controls','Website controls','ویب سائٹ کنٹرول'],['properties','Properties & gallery','پراپرٹیز اور گیلری'],['advertisements','Advertisements','اشتہارات'],['profile-gallery','Profile albums','پروفائل البمز'],['media','Image library','تصاویر'],['feedback','Reviews & feedback','رائے اور جائزے'],['analytics','Reports','رپورٹس'],['brand','Brand & owner','برانڈ اور مالک'],['home','Homepage','ہوم پیج'],['services','Services & About','خدمات اور تعارف'],['contact','Contact details','رابطے کی تفصیلات'],['office','Our office','ہمارا دفتر'],['whatsapp-button','WhatsApp button','واٹس ایپ بٹن'],['social','Social media','سوشل میڈیا'],['developer','Developer information','ڈویلپر کی معلومات'],['memorial','Memorial & prayer','یادِ رفتگاں'],['categories','Categories','اقسام'],['navigation','Navigation','مینو'],['appearance','Appearance','تھیم'],['announcement','Announcements','اعلانات'],['seo','SEO & sharing','سرچ اور شیئرنگ'],['inquiries','Private enquiry notes','نجی انکوائری نوٹس'],['labels','Website labels','ویب سائٹ کے الفاظ'],['backup','Backup & restore','بیک اَپ']];
+const sections=[['overview','Overview','جائزہ'],['controls','Website controls','ویب سائٹ کنٹرول'],['properties','Properties & gallery','پراپرٹیز اور گیلری'],['advertisements','Advertisements','اشتہارات'],['profile-gallery','Profile albums','پروفائل البمز'],['media','Image library','تصاویر'],['feedback','Reviews & feedback','رائے اور جائزے'],['analytics','Reports','رپورٹس'],['brand','Brand & owner','برانڈ اور مالک'],['home','Homepage','ہوم پیج'],['services','Services & About','خدمات اور تعارف'],['contact','Contact details','رابطے کی تفصیلات'],['office','Our office','ہمارا دفتر'],['whatsapp-button','WhatsApp button','واٹس ایپ بٹن'],['social','Social media','سوشل میڈیا'],['developer','Developer information','ڈویلپر کی معلومات'],['memorial','Memorial & prayer','یادِ رفتگاں'],['categories','Categories','اقسام'],['navigation','Navigation','مینو'],['appearance','Appearance','تھیم'],['announcement','Announcements','اعلانات'],['seo','Link preview & SEO','لنک پیش منظر اور سرچ'],['inquiries','Private enquiry notes','نجی انکوائری نوٹس'],['labels','Website labels','ویب سائٹ کے الفاظ'],['backup','Backup & restore','بیک اَپ']];
 /* History contains navigation tokens only. Content and private drafts stay in their
    existing editors; Back never restores an older copy of the website data. */
 const navigationViews=new Map(),sectionViews=new Map();
@@ -157,6 +158,12 @@ function syncRecoveryLock(){
  const pending=!!recoveryCandidate,editor=$('#editor');if(editor){editor.inert=pending;editor.dataset.recoveryPending=String(pending);}
  $('#publish').disabled=busy>0||pending;$('#reload').disabled=busy>0;
  document.querySelectorAll('[data-apply-draft],[data-save-draft],#quick-save-draft,#quick-apply-draft').forEach(item=>item.disabled=busy>0||pending);
+ const blocked=pending||busy>0,reason=pending?(uiLang==='ur'?'نیا کام شروع کرنے سے پہلے محفوظ مسودے کا جائزہ لیں۔':'Review your saved draft before starting new work.'):(uiLang==='ur'?'موجودہ اپ لوڈ یا کام جاری ہے۔ مکمل ہونے پر پراپرٹی شامل کرنے کا بٹن دوبارہ کھل جائے گا۔':'An upload or operation is in progress. Add property will be available when it finishes.');
+ const status=$('#editor-action-status'),text=$('#editor-action-reason'),review=$('#review-saved-draft');
+ if(status)status.hidden=!blocked;
+ if(text)text.textContent=blocked?reason:'';
+ if(review){review.hidden=!pending;review.disabled=busy>0;review.textContent=uiLang==='ur'?'محفوظ مسودہ دیکھیں':'Review saved draft';review.onclick=reviewPendingRecovery;}
+ document.querySelectorAll('[data-add-property]').forEach(item=>{item.disabled=blocked;item.setAttribute('aria-disabled',String(blocked));if(blocked){item.title=reason;item.setAttribute('aria-describedby','editor-action-reason');}else{item.removeAttribute('title');item.removeAttribute('aria-describedby');}});
 }
 function progress(delta){busy+=delta;syncRecoveryLock();updateNavigationControls();}
 async function task(fn){progress(1);try{return await fn()}catch(e){message(e.message||'Please try again.',true)}finally{progress(-1)}}
@@ -209,10 +216,10 @@ function renderNav(){
  if(window.JSA_ADMIN_UI){window.JSA_ADMIN_UI.renderNav(sections,uiLang,active,id=>navigateSection(id));return;}
  const nav=$('#sections');nav.replaceChildren();for(const [id,en,ur]of sections)nav.append(button(uiLang==='en'?en:ur,()=>navigateSection(id),active===id?'active':''));$('#admin-language').textContent=uiLang==='en'?'اردو':'English';
 }
-function render(){propertyEditor?.disposeView();renderNav();$('#section-title').textContent=sections.find(s=>s[0]===active)[uiLang==='en'?1:2];const ed=$('#editor');ed.replaceChildren();
+function render(){sharePreviewView?.();sharePreviewView=null;propertyEditor?.disposeView();renderNav();$('#section-title').textContent=sections.find(s=>s[0]===active)[uiLang==='en'?1:2];const ed=$('#editor');ed.replaceChildren();
  if(active==='overview'){
   const stats=node('div','','stats');for(const [count,label]of [[content.gallery.length,'Properties / پراپرٹیز'],[content.gallery.filter(p=>p.status==='available').length,'Available / دستیاب'],[content.gallery.filter(p=>p.status==='sold').length,'Sold / فروخت شدہ']]){const s=node('div','','stat');s.append(node('span',label),node('strong',String(count)));stats.append(s)}ed.append(stats);
-  const c=card('Your next update');c.append(node('p','Properties & gallery mein Add property dabayein, pictures upload karein aur Publish changes se website par dikhayein. Text ke English aur Urdu fields alag hain.'));c.append(button('+ Add your first / next property',addProperty,'primary'));
+  const c=card('Your next update');c.append(node('p','Properties & gallery mein Add property dabayein, pictures upload karein aur Publish changes se website par dikhayein. Text ke English aur Urdu fields alag hain.'));const add=button('+ Add your first / next property',addProperty,'primary');add.dataset.addProperty='true';c.append(add);
   const visibility=card('Website controls / ویب سائٹ کنٹرول');visibility.append(node('p','Choose which pages and features visitors can use. Switches keep your existing content; Publish changes applies your choices. / صفحات اور فیچرز کو اپنی مرضی سے آن یا آف کریں، پھر Publish changes دبائیں۔'),button('Manage page & feature switches / کنٹرول کھولیں',()=>navigateSection('controls')));
   const h=card(uiLang==='ur'?'رائے اور کارکردگی':'Feedback & performance');h.append(button(uiLang==='ur'?'رپورٹس دیکھیں':'View reports',()=>navigateSection('analytics')),button(uiLang==='ur'?'رائے کا جائزہ لیں':'Review visitor feedback',()=>navigateSection('feedback')));
   const note=node('div','Property drafts stay private on this device. Apply a completed property, then Publish changes to update your website.','help');ed.append(note);
@@ -238,7 +245,10 @@ function render(){propertyEditor?.disposeView();renderNav();$('#section-title').
  else if(active==='navigation'){ed.append(node('div','Reorder, rename or hide menu links here. Website controls also hides links to disabled pages and controls the memorial button. / بند صفحات اور یادِ رفتگاں کے بٹن کے لیے Website controls استعمال کریں۔','help'));fieldsCard('Navigation links',['navigation']);}
  else if(active==='appearance')renderAppearance();
  else if(active==='announcement'){ed.append(node('div','Set English and Urdu headline and message. The Show switch is shared with Website controls. Duration is in seconds: a smaller number moves faster.','help'));fieldsCard('Moving announcements',Object.keys(content.announcement),content.announcement,['announcement']);}
- else if(active==='seo'){ed.append(node('div','These settings update browser metadata. WhatsApp previews and search crawlers need static HTML metadata too. Use Backup → Export static SEO file and the included apply-seo.py script before GitHub deployment.','help'));fieldsCard('Basic SEO',Object.keys(content.seo),content.seo,['seo']);}
+ else if(active==='seo'){
+  if(window.JSA_SHARE_PREVIEW_ADMIN)sharePreviewView=window.JSA_SHARE_PREVIEW_ADMIN.render({container:ed,getContent:()=>content,getPublishedContent:()=>publishedContent,getLanguage:()=>uiLang,changed,uploadShareImage,queueRemovedImage:url=>replacedImages.add(url),message,task,isBusy:()=>busy>0});
+  else ed.append(node('p','Link preview tools did not load. Refresh this page. / لنک پیش منظر کے ٹول لوڈ نہیں ہوئے۔ صفحہ دوبارہ کھولیں۔'));
+ }
  else if(active==='labels'){
   const search=node('input','','search');search.placeholder='Search label / عنوان تلاش کریں';search.value=query;search.oninput=()=>{query=search.value;renderLabels()};const bar=node('div','','sticky-search');bar.append(search);ed.append(bar,node('div','','label-fields'));renderLabels();
  }else if(active==='inquiries')renderInquiries();else if(active==='backup')renderBackup();
@@ -400,7 +410,7 @@ function renderWeeklyHours(){
  for(const [key,label] of [['opening','Opening / کھلنے کا وقت'],['closing','Closing / بند ہونے کا وقت']]){const l=node('label',label),input=node('input');input.type='time';input.value=day[key];input.oninput=()=>{day[key]=input.value;changed()};l.append(input);row.append(l)}c.append(row)});
 }
 function renderLabels(){const box=$('.label-fields');box.replaceChildren();Object.keys(content.labels).filter(k=>(k+' '+content.labels[k].en+' '+content.labels[k].ur).toLowerCase().includes(query.toLowerCase())).forEach(k=>{const c=node('div','','card');field(c,content.labels,k,['labels']);box.append(c)})}
-function addProperty(){if(!propertyEditor)throw Error('Property editor did not load. Refresh this page.');propertyEditor.add();}
+function addProperty(){if(!propertyEditor){message(uiLang==='ur'?'پراپرٹی ایڈیٹر لوڈ نہیں ہوا۔ صفحہ دوبارہ کھولیں۔':'Property editor did not load. Refresh this page.',true);return;}propertyEditor.add();}
 function validatePropertySearchDrafts(){}
 function renderProperties(){if(propertyEditor)propertyEditor.mount($('#editor'));else $('#editor').append(node('p','Property editor did not load. Please refresh. / پراپرٹی ایڈیٹر لوڈ نہیں ہوا۔'));}
 async function uploadPrepared(prepared){
@@ -415,6 +425,13 @@ async function uploadPropertyPhoto(file){
  const src=await uploadPrepared(prepared.full);
  try{const thumbnail=await uploadPrepared(prepared.thumbnail);return {src,thumbnail,width:prepared.full.width,height:prepared.full.height};}
  catch(error){replacedImages.add(src);queueRecoverySave();throw Error('The full image uploaded, but its preview failed. Try again; the unused upload can be reviewed in Image library. / مکمل تصویر اپ لوڈ ہوئی مگر چھوٹی کاپی نہ بن سکی۔ دوبارہ کوشش کریں۔');}
+}
+async function uploadShareImage(file){
+ requireAdmin();if(!window.JSA_MEDIA?.prepareShareImage)throw Error('Preview image tools did not load. Refresh this page. / پیش منظر کے ٹول لوڈ نہیں ہوئے۔ صفحہ دوبارہ کھولیں۔');
+ message('Preparing link preview poster / لنک پیش منظر کا پوسٹر تیار ہو رہا ہے…');
+ const prepared=await window.JSA_MEDIA.prepareShareImage(file);requireAdmin();
+ const src=await uploadPrepared(prepared);
+ return {src,width:prepared.width,height:prepared.height,type:prepared.blob.type};
 }
 async function uploadImage(file,preset='photo'){
  requireAdmin();
@@ -491,7 +508,7 @@ function renderBackup(){
  reset.append(node('p','3. Website reset: choose your saved content backup below. Current memorial and developer content will be kept. This does not restore deleted images.'));
  const restore=node('input');restore.type='file';restore.accept='.json,application/json';restore.setAttribute('aria-label','Choose backup for website reset');reset.append(restore,button('3. Prepare website reset',()=>task(async()=>{if(!restore.files[0])throw Error('First choose a JSA content backup JSON file.');const raw=JSON.parse(await restore.files[0].text());const next=M.validate(restoreReferenceContent(raw.content||raw));next.remembrance=clone(content.remembrance);next.memorial=clone(content.memorial);next.developer=clone(content.developer);M.validate(next);if(!confirm('Restore website content from selected backup? Gallery, text and settings can change. Current memorial and developer settings stay. No images, Firebase counters or private notes will be deleted. Download a current backup first.'))return;if(prompt('Type RESET to confirm:')!=='RESET'){message('Website reset cancelled.');return}content=next;replacedImages.clear();changed();render();message('Website reset prepared. Review and Publish changes to apply.')}),'danger'));
  const c=card('Keep a copy of your content');c.append(node('p','JSON backup includes public content only. Images, private inquiry notes and Firebase counters are separate. Keep original images on your computer too.'),button('Download content backup',saveBackup));const d=card('Restore public content');d.append(node('p','Choose a JSON backup, review it, then Publish changes. This does not restore deleted images.'));const file=node('input');file.type='file';file.accept='.json,application/json';file.onchange=()=>task(async()=>{if(!file.files[0])return;const raw=JSON.parse(await file.files[0].text());const next=M.validate(restoreReferenceContent(raw.content||raw));if(confirm('Load this backup into the editor? Current unsaved edits will be replaced.')){content=next;changed();render();message('Backup loaded. Review and publish when ready.')}});d.append(file);
- const snapshot=card('Content export & static SEO');snapshot.append(node('p','Export site-content.js to keep an optional copy for the admin setup. Public pages use the current published Supabase record; if it cannot load, visitors see a retry button instead of an old copy. For share previews export the SEO JSON, then run the included apply-seo.py script locally and upload its changed HTML files.'));
+ const snapshot=card('Content export & static SEO');snapshot.append(node('p','Export site-content.js to keep an optional copy for the admin setup. Public pages use the current published Supabase record; if it cannot load, visitors see a retry button instead of an old copy. On Netlify, Link preview & SEO manages the published preview after the one-time preview update is deployed. The SEO JSON and apply-seo.py remain available for GitHub Pages or other static hosting.'));
  snapshot.append(button('Export site-content.js',()=>download('site-content.js','window.SITE_CONTENT = '+JSON.stringify(content,null,2)+';\n','text/javascript')),button('Export static SEO file',()=>download('jsa-seo.json',JSON.stringify({seo:content.seo,featureControls:content.featureControls},null,2))));
  if(window.JSA_BACKUP_TOOLS)window.JSA_BACKUP_TOOLS.render({container:$('#editor'),client,config:cfg,lang:uiLang,getContent:()=>content,restoreContent:next=>{content=M.validate(restoreReferenceContent(next));replacedImages.clear();changed();render();},requireAdmin,message,task});
 }
@@ -512,7 +529,7 @@ async function publish(){
  const payload={id:'website',content:clone(content),updated_at:new Date().toISOString()};let result;
  if(stamp)result=await client.from('jsa_content').update(payload).eq('id','website').eq('updated_at',stamp).select('updated_at');else result=await client.from('jsa_content').insert(payload).select('updated_at');
  if(result.error){showPublishError(result.error);return;}if(result.data.length!==1){showPublishError(new Error('Another tab changed the website. Download your draft/backup, then Reload before publishing. / دوسری جگہ ویب سائٹ اپ ڈیٹ ہوئی ہے۔ مسودہ محفوظ کریں اور دوبارہ لوڈ کریں۔'));return;}
- stamp=result.data[0].updated_at;publishedContent=clone(payload.content);propertyEditor?.refreshStatus?.();window.JSA_BRANDING?.applyPublished(payload.content);let cleaning={deleted:0,kept:0,failed:0};if(replacedImages.size)cleaning=await cleanReplacedImages(stamp);
+ stamp=result.data[0].updated_at;publishedContent=clone(payload.content);propertyEditor?.refreshStatus?.();sharePreviewView?.refresh?.();window.JSA_BRANDING?.applyPublished(payload.content);let cleaning={deleted:0,kept:0,failed:0};if(replacedImages.size)cleaning=await cleanReplacedImages(stamp);
  if(JSON.stringify(content)===JSON.stringify(payload.content)){markClean();message('Published. '+cleaning.deleted+' replaced image(s) removed; '+(cleaning.kept+cleaning.failed)+' kept or pending. Local drafts are not published. / تبدیلیاں شائع ہیں؛ مقامی پراپرٹی مسودے پبلک نہیں ہوئے۔');}else{changed();message('The submitted version is published. Your newer changes are still unpublished.');}
  saveRecovery();
 }
@@ -523,7 +540,7 @@ async function enter(){
  try{const {data,error}=await client.auth.getUser();if(error)throw error;if(data.user?.id!==cfg.adminId){await client.auth.signOut();throw Error('This account is not the Main Admin.');}allowed=true;try{recoveryStore=window.JSA_DRAFT_STORE?.create({storage:localStorage,scope:cfg.url,userId:data.user.id});}catch(error){recoveryError=true;message('Local draft storage is unavailable. Download backups before leaving.',true)}await loadContent();setAdminLoading(false);$('#login-panel').hidden=true;$('#workspace').hidden=false;$('#logout').hidden=false;$('#admin-home-link').href='#overview';window.JSA_ADMIN_UI?.setAuthenticated(true);updateNavigationControls();}
  catch(error){allowed=false;setAdminLoading(false);$('#workspace').hidden=true;$('#login-panel').hidden=false;$('#logout').hidden=true;window.JSA_ADMIN_UI?.setAuthenticated(false);throw error;}
 }
-function locked(){saveRecovery();allowed=false;navigationReady=false;navigationEntry=null;navigationViews.clear();sectionViews.clear();content=M.normalize(window.SITE_CONTENT);publishedContent=null;stamp=null;dirty=false;replacedImages.clear();resetEditors();recoveryCandidate=null;recoveryStore=null;clearTimeout(recoveryTimer);$('#editor').replaceChildren();$('#workspace').hidden=true;$('#logout').hidden=true;setAdminLoading(false);$('#login-panel').hidden=false;$('#admin-home-link').href='../index.html';window.JSA_ADMIN_UI?.setAuthenticated(false);window.JSA_BRANDING?.refresh();}
+function locked(){sharePreviewView?.();sharePreviewView=null;saveRecovery();allowed=false;navigationReady=false;navigationEntry=null;navigationViews.clear();sectionViews.clear();content=M.normalize(window.SITE_CONTENT);publishedContent=null;stamp=null;dirty=false;replacedImages.clear();resetEditors();recoveryCandidate=null;recoveryStore=null;clearTimeout(recoveryTimer);$('#editor').replaceChildren();$('#workspace').hidden=true;$('#logout').hidden=true;setAdminLoading(false);$('#login-panel').hidden=false;$('#admin-home-link').href='../index.html';window.JSA_ADMIN_UI?.setAuthenticated(false);window.JSA_BRANDING?.refresh();}
 $('#login-form').onsubmit=e=>{e.preventDefault();task(async()=>{if(!client)throw Error('Admin files did not load. Refresh or check the SDK file.');$('#login-button').disabled=true;try{const {error}=await client.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#password').value});$('#password').value='';if(error)throw error;await enter();}finally{$('#login-button').disabled=false}})};
 $('#logout').onclick=()=>{if(!canNavigate())return;task(async()=>{if((dirty||draftCount())&&!confirm('Sign out? Unpublished edits stay in local recovery on this device. / سائن آؤٹ کریں؟ غیر شائع شدہ کام اسی ڈیوائس پر مسودے میں رہے گا۔'))return;saveRecovery();const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;locked()});};
 $('#publish').onclick=()=>task(publish);$('#export').onclick=saveBackup;$('#reload').onclick=()=>{if(!canNavigate())return;if(!dirty||confirm('Reload published content? Your current edits can be recovered from the local draft. / شائع شدہ مواد دوبارہ لوڈ کریں؟ موجودہ تبدیلیاں مقامی مسودے سے بحال ہو سکتی ہیں۔')){saveRecovery();task(loadContent)}};
