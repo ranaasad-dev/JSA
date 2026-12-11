@@ -265,6 +265,8 @@
       parent.append(grid);
     }
     function basic(parent, draft) {
+      root.JSA_PROPERTY_INTAKE_PANEL?.mount(parent, { draft, getContent: propertyContent, getLanguage: lang, onChange: touch,
+        refresh: () => { renderEditor(); ctx.onViewChange?.('step'); }, isBusy: ctx.isBusy, message: ctx.message });
       const p = draft.property; bilingual(parent, draft, 'caption', words('Title', 'عنوان'));
       const grid = el('div', '', 'property-fields-grid');
       grid.append(selectInput(words('Category', 'قسم'), propertyContent().categories.filter(item => item.enabled !== false || item.id === p.category).map(item => [item.id, tr(item.name)]), p.category, value => { p.category = value; touch(draft); renderEditor(); }, 'category'));
