@@ -29,7 +29,7 @@ test('shared public Supabase configuration still works in the browser and Edge r
  await edge;assert.equal(global.JSA_CONFIG.url,context.window.JSA_CONFIG.url);assert.equal(global.JSA_CONFIG.key,context.window.JSA_CONFIG.key);assert.equal(Object.isFrozen(context.window.JSA_CONFIG),true);assert.ok(global.JSA_CONFIG.key.startsWith('sb_publishable_'));
 });
 test('only the six public document families are routed; unexpected errors fail open',async()=>{
- const {config}=await edge;assert.equal(config.onError,'bypass');assert.deepEqual(config.method,['GET','HEAD']);
+ const {config}=await edge;assert.equal(config.onError,'bypass');assert.deepEqual(config.method,['GET']);
  assert.equal(config.path.length,19);for(const path of ['/', '/index','/index.html','/gallery/','/gallery.html','/advertisements','/owner','/office/','/contact.html'])assert.ok(config.path.includes(path));
  assert.ok(config.path.every(path=>!path.includes('*')&&!path.includes('admin')&&!path.includes('assets')));assert.equal(config.cache,undefined);
 });

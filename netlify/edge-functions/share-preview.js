@@ -182,4 +182,4 @@ export default async function sharePreview(request, context) {
   } finally { clearTimeout(timer); controller.abort(); }
 }
 
-export const config = { path: [...routes.keys()], method: ['GET', 'HEAD'], onError: 'bypass' };
+export const config = { path: [...routes.keys()], method: ['GET'], onError: 'bypass' };
