@@ -52,7 +52,21 @@
     }
     function stateKey(value) {
       const valueSeo = seo(value);
-      return JSON.stringify([valueSeo.shareImage || '', valueSeo.title || '', valueSeo.description || '']);
+      const pair = value => typeof value === 'string' ? [value, value] : [text(value?.en), text(value?.ur)];
+      return JSON.stringify([text(valueSeo.shareImage), pair(valueSeo.title), pair(valueSeo.description), pair(value?.brand), text(value?.appearance?.defaultLanguage)]);
+    }
+    function publishedLink() {
+      const snapshot = ctx.getPublishedContent();
+      if (!record(snapshot) || !imageUrl(seo(snapshot).shareImage)) return '';
+      // Stable 64-bit fingerprint of published metadata; never use a draft or clock.
+      let hash = 0xcbf29ce484222325n;
+      for (const character of stateKey(snapshot)) {
+        hash = BigInt.asUintN(64, (hash ^ BigInt(character.codePointAt(0))) * 0x100000001b3n);
+      }
+      const url = new URL(siteUrl.href);
+      url.searchParams.set('jsa_share_check', '1');
+      url.searchParams.set('v', hash.toString(16).padStart(16, '0'));
+      return url.href;
     }
     function note(value, error = false) {
       if (!live()) return;
@@ -120,8 +134,18 @@
       el('p', words('After publishing, check the metadata served by your Netlify website. This reads the published version, not this editor’s unsaved changes.', 'شائع کرنے کے بعد Netlify ویب سائٹ کا پیش منظر چیک کریں۔ یہ شائع شدہ مواد پڑھتا ہے، ایڈیٹر کی غیر شائع شدہ تبدیلیاں نہیں۔'), 'share-preview-hint'));
     const actions = el('div', '', 'share-preview-actions');
     const checkButton = button(words('Check published preview', 'شائع شدہ پیش منظر چیک کریں'), 'check', () => { if (ready() && !checking) void checkPublished(); }, 'sharePreviewCheck');
-    const copyButton = button(words('Copy website link', 'ویب سائٹ کا لنک کاپی کریں'), 'link', copyLink, 'sharePreviewCopy');
-    actions.append(checkButton, copyButton); checkPanel.append(actions);
+    const copyButton = button(words('Copy sharing link', 'شیئرنگ لنک کاپی کریں'), 'link', copyLink, 'sharePreviewCopy');
+    const shareButton = button(words('Share on WhatsApp', 'واٹس ایپ پر شیئر کریں'), 'link', () => {
+      const url = publishedLink();
+      if (live() && url) root.open('https://wa.me/?text=' + encodeURIComponent(url), '_blank', 'noopener,noreferrer');
+    }, 'sharePreviewWhatsapp');
+    shareButton.classList.add('primary');
+    const linkLabel = el('label', words('Current published sharing link', 'موجودہ شائع شدہ شیئرنگ لنک'), 'share-preview-link-label');
+    const linkField = el('input'); linkField.type = 'text'; linkField.readOnly = true; linkField.dir = 'ltr'; linkField.dataset.sharePreviewLink = '';
+    linkField.addEventListener('focus', () => linkField.select());
+    linkLabel.append(linkField);
+    const linkHint = el('p', '', 'share-preview-hint'); linkHint.dataset.sharePreviewLinkHint = '';
+    actions.append(copyButton, shareButton, checkButton); checkPanel.append(linkLabel, linkHint, actions);
     const result = el('div', '', 'share-preview-result'); result.dataset.sharePreviewResult = ''; result.hidden = true; checkPanel.append(result);
     const status = el('p', '', 'share-preview-status'); status.dataset.sharePreviewStatus = ''; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true');
     checkPanel.append(status, el('p', words('WhatsApp and Facebook control when saved link cards refresh. A new upload uses a new image URL; an already-sent message may keep its previous card.', 'محفوظ لنک کارڈ کب تازہ ہوگا، یہ WhatsApp اور Facebook طے کرتے ہیں۔ نئی تصویر کا نیا لنک بنتا ہے؛ پہلے بھیجے گئے پیغام میں پچھلا کارڈ رہ سکتا ہے۔'), 'share-preview-hint'));
@@ -138,6 +162,9 @@
       cardDescription.textContent = local(value.description);
       const unpublished = stateKey(content) !== stateKey(ctx.getPublishedContent());
       badge.textContent = unpublished ? words('Unpublished changes', 'غیر شائع شدہ تبدیلیاں') : words('Matches saved settings', 'محفوظ ترتیبات کے مطابق'); badge.dataset.pending = String(unpublished);
+      linkField.value = publishedLink();
+      copyButton.disabled = shareButton.disabled = !linkField.value;
+      linkHint.textContent = !linkField.value ? words('Publish a poster first to create a sharing link.', 'شیئرنگ لنک بنانے کے لیے پہلے پوسٹر شائع کریں۔') : unpublished ? words('This link still uses the last published settings. Publish changes to generate the updated link.', 'یہ لنک آخری شائع شدہ ترتیبات کا ہے۔ نیا لنک بنانے کے لیے تبدیلیاں شائع کریں۔') : words('A new published poster or sharing text generates a fresh link automatically. Share this link instead of the old website address.', 'نیا پوسٹر یا شیئرنگ متن شائع ہونے پر نیا لنک خود بنے گا۔ پرانے ویب سائٹ پتے کی بجائے یہی لنک شیئر کریں۔');
     }
     artwork.addEventListener('error', () => {
       if (!live()) return; artwork.hidden = true; empty.hidden = false;
@@ -175,15 +202,16 @@
       result.hidden = true; result.replaceChildren(); status.textContent = ''; delete status.dataset.error;
     }
     async function copyLink() {
-      if (!live()) return;
+      const url = publishedLink();
+      if (!live() || !url) return;
       try {
         if (!root.navigator?.clipboard?.writeText) throw Error('Clipboard unavailable');
-        await root.navigator.clipboard.writeText(siteUrl.href);
-        if (live()) note(words('Website link copied.', 'ویب سائٹ کا لنک کاپی ہو گیا۔'));
+        await root.navigator.clipboard.writeText(url);
+        if (live()) note(words('Sharing link copied.', 'شیئرنگ لنک کاپی ہو گیا۔'));
       } catch (_) {
         if (!live()) return;
         result.replaceChildren(); result.hidden = false;
-        const input = el('input'); input.type = 'url'; input.value = siteUrl.href; input.readOnly = true; input.dir = 'ltr'; input.setAttribute('aria-label', words('Website link to copy', 'کاپی کرنے کے لیے ویب سائٹ کا لنک')); result.append(input); input.focus(); input.select();
+        const input = el('input'); input.type = 'text'; input.value = url; input.readOnly = true; input.dir = 'ltr'; input.setAttribute('aria-label', words('Website link to copy', 'کاپی کرنے کے لیے ویب سائٹ کا لنک')); result.append(input); input.focus(); input.select();
         note(words('Copy the selected link using Copy or Ctrl+C.', 'منتخب لنک کو Copy یا Ctrl+C سے کاپی کریں۔'));
       }
     }
@@ -194,7 +222,7 @@
       const timer = root.setTimeout(() => requestController.abort(), 8000);
       note(words('Checking the published preview…', 'شائع شدہ پیش منظر چیک ہو رہا ہے…'));
       try {
-        const response = await root.fetch(new URL('../?jsa_share_check=1', root.location.href), { cache: 'no-store', credentials: 'omit', headers: { Accept: 'text/html' }, signal: requestController.signal });
+        const response = await root.fetch(new URL(publishedLink() || '../?jsa_share_check=1', root.location.href), { cache: 'no-store', credentials: 'omit', headers: { Accept: 'text/html' }, signal: requestController.signal });
         if (!live() || token !== checkEpoch) return;
         if (!response.ok) throw Error(words('The website preview could not be checked. Try again.', 'ویب سائٹ کا پیش منظر چیک نہیں ہو سکا۔ دوبارہ کوشش کریں۔'));
         const state = response.headers.get('X-JSA-Share-Preview');

@@ -97,7 +97,7 @@ check('published preview uses a fixed same-site request and verifies saved rathe
  const e=boot();try{
   e.content().seo.shareImage=nextImage;
   e.q('[data-share-preview-check]').click();await tick();await tick();
-  assert.equal(String(e.fetchCalls[0][0]),'https://example.test/?jsa_share_check=1');
+  assert.equal(String(e.fetchCalls[0][0]),e.q('[data-share-preview-link]').value);
   const options=e.fetchCalls[0][1];assert.equal(options.credentials,'omit');assert.equal(options.cache,'no-store');
   assert.equal(e.q('[data-share-preview-status]').dataset.error,'false');assert.match(e.q('[data-share-preview-status]').textContent,/updates are active/);
   assert.equal(e.q('.share-preview-published-image').src,originalImage);assert.equal(e.content().seo.shareImage,nextImage);
@@ -160,15 +160,32 @@ check('a same-site repository image is visible on the local HTTP preview without
 });
 check('copy link reports real clipboard success or gives a selected link for manual copying',async()=>{
  let copied='';const e=boot({clipboard:{writeText:async value=>{copied=value;}}});try{
-  e.q('[data-share-preview-copy]').click();await tick();assert.equal(copied,'https://example.test/');assert.match(e.q('[data-share-preview-status]').textContent,/link copied/);
+  e.q('[data-share-preview-copy]').click();await tick();assert.equal(copied,e.q('[data-share-preview-link]').value);assert.match(e.q('[data-share-preview-status]').textContent,/link copied/);
  }finally{e.close();}
  const denied=boot({clipboard:{writeText:async()=>{throw Error('Permission denied');}}});try{
-  denied.q('[data-share-preview-copy]').click();await tick();const input=denied.q('[data-share-preview-result] input');assert.ok(input);assert.equal(input.value,'https://example.test/');assert.equal(input.selectionStart,0);assert.equal(input.selectionEnd,input.value.length);
+  denied.q('[data-share-preview-copy]').click();await tick();const input=denied.q('[data-share-preview-result] input');assert.ok(input);assert.equal(input.value,denied.q('[data-share-preview-link]').value);assert.equal(input.selectionStart,0);assert.equal(input.selectionEnd,input.value.length);
   assert.match(denied.q('[data-share-preview-status]').textContent,/Copy or Ctrl\+C/);
  }finally{denied.close();}
 });
 check('a busy save blocks new upload and probe actions without replacing the selected image',async()=>{
  const e=boot();try{
   e.setBusy(true);e.choose();e.q('[data-share-preview-check]').click();await tick();assert.equal(e.uploadCalls(),0);assert.equal(e.fetchCalls.length,0);assert.equal(e.content().seo.shareImage,originalImage);
+ }finally{e.close();}
+});
+
+check('published link rotates only on published changes, remains stable on reload and opens WhatsApp with that link',async()=>{
+ const e=boot();try{
+  const link=()=>e.q('[data-share-preview-link]').value;
+  const old=link();assert.match(old,/^https:\/\/example\.test\/\?jsa_share_check=1&v=[0-9a-f]{16}$/);
+  e.choose();await tick();await tick();assert.equal(link(),old);
+  e.set('title.en','New title');assert.equal(link(),old);
+  e.publish();const fresh=link();assert.notEqual(fresh,old);
+  e.mount();assert.equal(link(),fresh);
+  let opened;e.w.open=(...args)=>{opened=args;};
+  e.q('[data-share-preview-whatsapp]').click();
+  assert.equal(new URL(opened[0]).searchParams.get('text'),fresh);
+  assert.equal(new URL(opened[0]).hostname,'wa.me');
+  assert.equal(opened[2],'noopener,noreferrer');
+  e.setPublished(null);e.mount();assert.equal(link(),'');assert.equal(e.q('[data-share-preview-copy]').disabled,true);assert.equal(e.q('[data-share-preview-whatsapp]').disabled,true);
  }finally{e.close();}
 });

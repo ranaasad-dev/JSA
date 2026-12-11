@@ -198,8 +198,10 @@ async function recoveryLayout(page,state,setup,label){
    assert.equal(await page.locator('[data-share-preview-state]').getAttribute('data-pending'),'false');
    assert.equal(await page.locator('[data-share-preview-text-settings]').evaluate(el=>el.open),false,'Secondary title settings start collapsed');
    assert.equal(state.probes.length,0,'Opening the editor does not trigger an Edge read');
+   const previousLink=await page.locator('[data-share-preview-link]').inputValue();
    const file=await posterFile(page);await page.locator('[data-share-preview-file]').setInputFiles(file);
    await page.waitForFunction(()=>document.querySelector('[data-share-preview-state]').dataset.pending==='true'&&!document.querySelector('[data-share-preview-upload]').disabled);
+   assert.equal(await page.locator('[data-share-preview-link]').inputValue(),previousLink);
    assert.equal(state.uploads.length,1);const uploaded=state.uploads[0],newUrl=await page.locator('[data-share-preview-image]').getAttribute('src');
    assert.match(uploaded.name,/^images\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.jpg$/i);
    assert.equal(uploaded.type,'image/jpeg');assert.equal(uploaded.width,1200);assert.equal(uploaded.height,630);assert.equal(uploaded.options.upsert,false);assert.equal(uploaded.options.cacheControl,'31536000');assert.deepEqual(uploaded.bytes.slice(0,2),[255,216]);
@@ -226,7 +228,9 @@ async function recoveryLayout(page,state,setup,label){
    assert.equal(state.record.content.seo.title.en,titleEn);assert.equal(state.record.content.seo.title.ur,titleUr);assert.equal(await page.locator('[data-share-preview-state]').getAttribute('data-pending'),'false');assert.equal(await page.locator('[data-share-preview-result]').isVisible(),false,'Publish clears a previous check result');
    await check(page,state);assert.equal(await page.locator('[data-share-preview-status]').getAttribute('data-error'),'false');assert.equal(await page.locator('.share-preview-published-image').getAttribute('src'),newUrl);assert.equal(await page.locator('.share-preview-published-title').textContent(),titleEn);
    assert.equal(state.probes.at(-1).header,'published');assert.ok(state.probes.at(-1).body.includes(newUrl),'Actual Edge handler serves the new URL in initial HTML');
-   await page.locator('[data-share-preview-copy]').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),origin+'/');
+   const freshLink=await page.locator('[data-share-preview-link]').inputValue();assert.notEqual(freshLink,previousLink);
+   assert.match(freshLink,/\?jsa_share_check=1&v=[0-9a-f]{16}$/);
+   await page.locator('[data-share-preview-copy]').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),freshLink);
    await noToast(page);await page.locator('[data-share-preview-result]').scrollIntoViewIfNeeded();await geometry(page,label+' published');await page.screenshot({path:path.join(output,'share-preview-published-'+label+'.png'),fullPage:false});
    if(setup.viewport.width===1366){
     for(const mode of ['missing','fallback','error','mismatch']){
